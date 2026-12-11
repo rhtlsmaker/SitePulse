@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+.tmp/
+.env
+*.log
+monitors.json
+release/

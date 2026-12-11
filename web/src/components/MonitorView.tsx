@@ -1114,6 +1114,7 @@ function LivePreview({
   const [autoRotate, setAutoRotate] = useState(true);
   const [rotateSec, setRotateSec] = useState(5);
   const [transitionPreset, setTransitionPreset] = useState<TransitionPreset>('glide');
+  const [transitionMs, setTransitionMs] = useState(1400);
   const [slideDirection, setSlideDirection] = useState<SlideDirection>('forward');
   const [slideSeq, setSlideSeq] = useState(0);
   const [outgoingSlide, setOutgoingSlide] = useState<SlideSnapshot | null>(null);
@@ -1132,9 +1133,11 @@ function LivePreview({
   const onSelectSiteRef = useRef(onSelectSite);
   const prevSlideRef = useRef<SlideSnapshot>({ key: `${summary.target.id}-0`, summary, mode });
   const prevIndexRef = useRef(currentIndex);
+  const transitionMsRef = useRef(transitionMs);
   monitorsRef.current = monitors;
   currentIdRef.current = summary.target.id;
   onSelectSiteRef.current = onSelectSite;
+  transitionMsRef.current = transitionMs;
   const hasMultiple = monitors.length > 1;
 
   // Trigger dual-layer smooth transition whenever active site changes
@@ -1149,7 +1152,7 @@ function LivePreview({
       prevIndexRef.current = currentIndex;
       const clearTimer = window.setTimeout(() => {
         setOutgoingSlide((curr) => (curr?.key === outgoing.key ? null : curr));
-      }, 680);
+      }, transitionMsRef.current + 120);
       return () => window.clearTimeout(clearTimer);
     }
     setMode(nextMode);
@@ -1282,6 +1285,17 @@ function LivePreview({
                 <option value="fade">크로스페이드</option>
                 <option value="zoom">시네마 줌</option>
               </select>
+              <select
+                className="wt-rotate-select"
+                aria-label="화면 전환 속도"
+                title="슬라이드 전환 애니메이션 속도"
+                value={String(transitionMs)}
+                onChange={(e) => setTransitionMs(Number(e.currentTarget.value))}
+              >
+                <option value="1000">보통 (1.0초)</option>
+                <option value="1400">천천히 (1.4초)</option>
+                <option value="2200">아주 천천히 (2.2초)</option>
+              </select>
               <button type="button" className="wt-icon-btn" title="다음 사이트 (→)" onClick={() => stepSite(1)}>▶</button>
             </div>
           )}
@@ -1411,6 +1425,7 @@ function LivePreview({
           </div>
           <div
             className={`wt-preview-stage wt-transition-${transitionPreset} wt-dir-${slideDirection} ${fullHeight ? 'is-full-height' : ''}`}
+            style={{ '--wt-transition-ms': `${transitionMs}ms` } as React.CSSProperties}
           >
             <div
               key={`hud-${summary.target.id}-${slideSeq}`}

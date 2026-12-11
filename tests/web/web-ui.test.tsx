@@ -121,6 +121,8 @@ export function registerWebUiTests() {
       expect(multiWallboard).toContain('스르륵 슬라이드');
       expect(multiWallboard).toContain('크로스페이드');
       expect(multiWallboard).toContain('시네마 줌');
+      expect(multiWallboard).toContain('천천히 (1.4초)');
+      expect(multiWallboard).toContain('아주 천천히 (2.2초)');
       expect(multiWallboard).toContain('wt-stage-dock');
       expect(multiWallboard).toContain('Second Site');
     });

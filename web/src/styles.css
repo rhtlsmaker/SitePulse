@@ -547,66 +547,68 @@ select {
 .wt-slide-layer { position: relative; z-index: 2; width: 100%; will-change: transform, opacity, filter; }
 .wt-slide-outgoing { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 
-/* Transition 1: Smooth Silk Glide (Default) */
+/* Transition 1: Slow Silky Glide (Default) */
 .wt-transition-glide.wt-dir-forward .wt-slide-incoming {
-  animation: wt-glide-in-fwd 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wt-glide-in-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 .wt-transition-glide.wt-dir-forward .wt-slide-outgoing {
-  animation: wt-glide-out-fwd 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wt-glide-out-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 .wt-transition-glide.wt-dir-backward .wt-slide-incoming {
-  animation: wt-glide-in-bwd 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wt-glide-in-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 .wt-transition-glide.wt-dir-backward .wt-slide-outgoing {
-  animation: wt-glide-out-bwd 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wt-glide-out-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 @keyframes wt-glide-in-fwd {
-  from { opacity: 0; transform: translate3d(7%, 0, 0) scale(0.985); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  0% { opacity: 0; transform: translate3d(18%, 0, 0) scale(0.96); filter: blur(3px); }
+  45% { opacity: 0.92; filter: blur(0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
 }
 @keyframes wt-glide-out-fwd {
-  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
-  to { opacity: 0; transform: translate3d(-5%, 0, 0) scale(0.965); filter: blur(4px); }
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+  100% { opacity: 0; transform: translate3d(-14%, 0, 0) scale(0.94); filter: blur(6px); }
 }
 @keyframes wt-glide-in-bwd {
-  from { opacity: 0; transform: translate3d(-7%, 0, 0) scale(0.985); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  0% { opacity: 0; transform: translate3d(-18%, 0, 0) scale(0.96); filter: blur(3px); }
+  45% { opacity: 0.92; filter: blur(0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
 }
 @keyframes wt-glide-out-bwd {
-  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
-  to { opacity: 0; transform: translate3d(5%, 0, 0) scale(0.965); filter: blur(4px); }
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+  100% { opacity: 0; transform: translate3d(14%, 0, 0) scale(0.94); filter: blur(6px); }
 }
 
-/* Transition 2: Overlapping Crossfade */
+/* Transition 2: Slow Overlapping Crossfade */
 .wt-transition-fade .wt-slide-incoming {
-  animation: wt-fade-in 660ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  animation: wt-fade-in var(--wt-transition-ms, 1400ms) cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 .wt-transition-fade .wt-slide-outgoing {
-  animation: wt-fade-out 660ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  animation: wt-fade-out var(--wt-transition-ms, 1400ms) cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 @keyframes wt-fade-in {
-  from { opacity: 0; transform: scale(1.018); }
+  from { opacity: 0; transform: scale(1.035); }
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes wt-fade-out {
   from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.99); }
+  to { opacity: 0; transform: scale(0.975); }
 }
 
-/* Transition 3: Cinema Depth Zoom */
+/* Transition 3: Slow Cinema Depth Zoom */
 .wt-transition-zoom .wt-slide-incoming {
-  animation: wt-zoom-in 660ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wt-zoom-in var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 .wt-transition-zoom .wt-slide-outgoing {
-  animation: wt-zoom-out 660ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wt-zoom-out var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 @keyframes wt-zoom-in {
-  from { opacity: 0; transform: scale(1.05); filter: blur(6px); }
+  from { opacity: 0; transform: scale(1.08); filter: blur(10px); }
   to { opacity: 1; transform: scale(1); filter: blur(0); }
 }
 @keyframes wt-zoom-out {
   from { opacity: 1; transform: scale(1); filter: blur(0); }
-  to { opacity: 0; transform: scale(0.935); filter: blur(8px); }
+  to { opacity: 0; transform: scale(0.91); filter: blur(10px); }
 }
 
 /* Subtle ambient drift on static screenshots during live auto-rotate */
@@ -646,7 +648,7 @@ select {
 .wt-stage-dot {
   width: 7px; height: 7px; padding: 0; border: 0; border-radius: 999px;
   background: rgb(255 255 255 / 32%); cursor: pointer;
-  transition: width .32s cubic-bezier(0.22, 1, 0.36, 1), background .22s ease;
+  transition: width 600ms cubic-bezier(0.32, 0.72, 0, 1), background 420ms ease;
 }
 .wt-stage-dot:hover { background: rgb(255 255 255 / 72%); }
 .wt-stage-dot.is-active { width: 24px; background: #4076ff; }
@@ -663,10 +665,10 @@ select {
 .wt-next-up-chip:hover strong { color: #93c5fd; }
 
 .wt-hud-animate {
-  animation: wt-hud-float 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: wt-hud-float 900ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 @keyframes wt-hud-float {
-  from { opacity: 0.45; transform: translate(-50%, -6px); }
+  from { opacity: 0.3; transform: translate(-50%, -8px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 

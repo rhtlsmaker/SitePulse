@@ -64,6 +64,20 @@ describe('static asset serving', () => {
     expect(missingRoute.status).toBe(404);
   });
 
+  it('never caches the HTML shell but caches fingerprinted assets', async () => {
+    const base = server?.url;
+
+    // A cached shell would point at an old bundle hash and render a blank page.
+    const index = await fetch(`${base}/`);
+    expect(index.headers.get('cache-control')).toContain('no-store');
+
+    const spa = await fetch(`${base}/some/deep/route`);
+    expect(spa.headers.get('cache-control')).toContain('no-store');
+
+    const js = await fetch(`${base}/assets/app.js`);
+    expect(js.headers.get('cache-control')).toContain('immutable');
+  });
+
   it('answers HEAD without a body and rejects traversal', async () => {
     const base = server?.url;
     const head = await fetch(`${base}/assets/app.js`, { method: 'HEAD' });

@@ -21,6 +21,19 @@ function end(res: ServerResponse, status: number, body: string): void {
   res.end(body);
 }
 
+/**
+ * Cache policy for UI files.
+ *
+ * Vite fingerprints everything under `/assets/`, so those can be cached hard.
+ * The HTML shell must never be cached: a stale shell points at a bundle hash
+ * that no longer exists after a rebuild, which renders as a blank page.
+ */
+function cacheControlFor(pathname: string): string {
+  return pathname.startsWith('/assets/')
+    ? 'public, max-age=31536000, immutable'
+    : 'no-store, must-revalidate';
+}
+
 interface EmbeddedAsset {
   body: Uint8Array;
   mime: string;
@@ -80,7 +93,7 @@ async function serveEmbedded(
 
   res.writeHead(200, {
     'Content-Type': asset.mime,
-    'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': cacheControlFor(pathname),
   });
   if (req.method === 'HEAD') res.end();
   else res.end(Buffer.from(asset.body.buffer, asset.body.byteOffset, asset.body.byteLength));
@@ -176,7 +189,11 @@ export async function createUiServer(options: UiServerOptions): Promise<UiServer
     }
     if (fileExists) {
       const body = await readFile(candidate);
-      res.writeHead(200, { 'Content-Type': mime[extname(candidate)] ?? 'application/octet-stream' });
+      res.writeHead(200, {
+        'Content-Type': mime[extname(candidate)] ?? 'application/octet-stream',
+        'Cache-Control': cacheControlFor(pathname),
+        'X-Content-Type-Options': 'nosniff',
+      });
       if (req.method === 'HEAD') res.end();
       else res.end(body);
       return;

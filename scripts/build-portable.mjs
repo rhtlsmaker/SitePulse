@@ -54,22 +54,33 @@ pause
 `;
 writeFileSync(join(outDir, 'SitePulse.bat'), portableBat.replace(/\r?\n/g, '\r\n'), 'ascii');
 
-const portableReadme = `SitePulse 포터블 패키지 (무설치 · 무다운로드)
-================================================
+const portableReadme = `SitePulse 포터블 패키지 (무설치 · 무다운로드 · 업무망/폐쇄망 지원)
+====================================================================
 
 1. 실행 방법
-   - 이 폴더 전체를 회사 PC 등 원하는 위치에 복사한 뒤
-     SitePulse.bat 파일을 더블클릭하세요.
+   - 이 폴더 전체를 원하는 위치에 복사한 뒤 SitePulse.bat을 더블클릭하세요.
    - Node.js 설치, npm install, 외부 파일 다운로드가 전혀 필요 없습니다.
-   - runtime\\node.exe는 OpenJS 공식 디지털 서명 원본이므로
-     미서명 .exe와 달리 백신/방화벽 오탐 없이 실행됩니다.
+   - 외부 CDN·텔레메트리 호출이 0건이며 OpenJS 공식 디지털 서명 원본 node.exe를 사용합니다.
+   - 브라우저가 http://127.0.0.1:4174 로 자동 실행됩니다.
 
 2. 사이트 미리 등록하기 (monitors.json 설정)
-   - monitors.example.json을 monitors.json으로 복사한 뒤
-     메모장에서 모니터링할 URL 목록을 적어두면 실행 시 자동 등록됩니다.
+   - monitors.example.json을 monitors.json으로 복사한 뒤 메모장에서 편집하세요.
+   - 사내망/사설 IP(localhost, 10.x, 172.16-31.x, 192.168.x)는 반드시
+     "allowPrivateHosts": true 로 지정해야 점검됩니다.
+   - 자체 서명(Self-signed)·만료·사내 CA HTTPS 인증서는 별도 설정 없이 자동 접속·캡처됩니다.
    - 웹 화면에서 추가/수정한 사이트도 monitors.json과 site-pulse.db에 자동 저장됩니다.
 
-3. 종료 방법
+3. 부하 조절 (선택 · SitePulse.bat 상단에 set으로 추가 가능)
+   - set SITE_PULSE_DISABLE_SCREENSHOTS=1         (화면 캡처 완전 비활성화)
+   - set SITE_PULSE_SCREENSHOT_INTERVAL_MS=600000 (10분마다 화면 캡처, 기본 5분)
+   - set SITE_PULSE_MONITOR_CONCURRENCY=2         (동시 HTTP 점검 수, 기본 4)
+
+4. 라이브 월보드 활용
+   - 상단 '라이브 화면' 또는 '월보드 새 창' (?view=live&standalone=1) 사용
+   - 8종 시네마틱 전환 효과(커튼 와이프·3D 커버플로우·3D 큐브·3D 플립·아이리스 등)와
+     자동 믹스, 전환 속도(1.0초/1.4초/2.2초), 단축키(←/→/Space)를 지원합니다.
+
+5. 종료 방법
    - 브라우저만 닫으면 백그라운드 모니터링과 DB 로그 수집이 계속 유지됩니다.
    - 완전히 종료하려면 함께 열린 SitePulse.bat 콘솔 창을 닫거나 Ctrl+C를 누르세요.
 `;

@@ -7,41 +7,41 @@
 // [필드 설명]
 //   name              (필수) 화면에 표시될 사이트 이름 (1~160자)
 //   url               (필수) 점검할 대상 URL (http:// 또는 https:// 포함)
-//   intervalSec       (선택, 기본 5)     응답 점검 주기(초, 1~86400)
+//                            * 자체 서명/만료/사내 CA HTTPS 인증서도 별도 설정 없이 자동 접속
+//   intervalSec       (선택, 기본 5)     응답 점검 주기(초, 1~86400) — 사이트가 많으면 30~60 권장
 //   timeoutMs         (선택, 기본 5000)  응답 제한시간(ms, 100~120000)
-//   allowPrivateHosts (선택, 기본 false) 사내망/사설 IP(localhost, 192.168.x.x 등) 허용 여부
-//   expectedKeyword   (선택)             HTML 본문에 꼭 포함돼야 할 단어 (없으면 장애 판정)
+//   allowPrivateHosts (선택, 기본 false) 사내망/사설 IP(localhost, 10.x, 172.16-31.x, 192.168.x) 허용 여부
+//   expectedKeyword   (선택)             HTML 본문에 꼭 포함돼야 할 단어 (없으면 200이어도 장애 판정)
 //   paused            (선택, 기본 false) true 시 등록만 하고 자동 점검 일시정지
 //
-// [부하 조절]
-//   화면 캡처 기본값: 대상당 5분, 동시 1개 브라우저
-//   SITE_PULSE_DISABLE_SCREENSHOTS=1          -> 자동 화면 캡처 끄기
-//   SITE_PULSE_SCREENSHOT_INTERVAL_MS=600000  -> 10분마다 캡처
-//   SITE_PULSE_SCREENSHOT_CONCURRENCY=1       -> 동시 캡처 1개
-//   SITE_PULSE_MONITOR_CONCURRENCY=2          -> 동시 HTTP 점검 2개
-//   사이트가 많으면 intervalSec를 30~60초로 올리거나 paused: true 사용
+// [부하 조절 환경 변수 (SitePulse.bat 또는 PowerShell에서 설정)]
+//   SITE_PULSE_DISABLE_SCREENSHOTS=1          -> 자동 화면 캡처 완전히 끄기
+//   SITE_PULSE_SCREENSHOT_INTERVAL_MS=600000  -> 10분마다 화면 캡처 (기본 5분)
+//   SITE_PULSE_SCREENSHOT_CONCURRENCY=1       -> 동시 캡처 브라우저 수 (기본 1)
+//   SITE_PULSE_MONITOR_CONCURRENCY=2          -> 동시 HTTP 점검 수 (기본 4)
+//   SITE_PULSE_BROWSER_PATH=C:\...\msedge.exe -> 비표준 브라우저 경로 지정
 // ============================================================================
 [
   {
     "name": "네이버",
     "url": "https://www.naver.com/",
-    "intervalSec": 10,
+    "intervalSec": 30,
     "timeoutMs": 5000,
     "allowPrivateHosts": false
   },
   {
     "name": "Google",
     "url": "https://www.google.com/",
-    "intervalSec": 10,
+    "intervalSec": 30,
     "timeoutMs": 5000,
     "allowPrivateHosts": false
   }
-  /* 사내망(사설 IP) 및 키워드 검사 예시 (사용 시 주석 해제 후 위 항목 뒤에 쉼표 추가):
+  /* 사내망(사설 IP · 자체 서명 HTTPS) 및 키워드 검사 예시 (사용 시 주석 해제 후 위 항목 뒤에 쉼표 추가):
   ,{
-    "name": "사내 포털",
-    "url": "http://192.168.0.10:8080/",
-    "intervalSec": 5,
-    "timeoutMs": 3000,
+    "name": "사내 업무 포털",
+    "url": "https://192.168.0.10:8443/login",
+    "intervalSec": 30,
+    "timeoutMs": 5000,
     "allowPrivateHosts": true,
     "expectedKeyword": "로그인",
     "paused": false

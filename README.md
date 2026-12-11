@@ -36,6 +36,17 @@
 - **실제 브라우저 렌더링 캡처 (`Real Render`)**:
   - Windows 기본 Microsoft Edge / Chrome 헤드리스 모드로 최종 화면(`1280×720`)을 캡처하므로 `X-Frame-Options`가 걸린 사이트나 자체 서명 HTTPS 사이트도 실제 화면이 표시됩니다.
 
+### 3. DB 뷰어 (조회 전용 SQLite 브라우저)
+- 상단 메뉴 **`DB 뷰어`** (`?view=db`)에서 `site-pulse.db`에 쌓인 모든 데이터를 직접 열람합니다.
+- **테이블 탐색**: 테이블·뷰 목록과 행 수·용량, 컬럼 헤더 정렬, 전체 컬럼 부분 일치 검색, 페이지 이동, `CSV 내보내기`(UTF-8 BOM).
+- **컬럼별 필터**: 각 열 헤더의 깔때기 버튼으로 그 열만 대상으로 조건을 지정합니다. 텍스트(포함/미포함/같음/시작/끝), 숫자(초과·이상·미만·이하·범위), 참·거짓, `NULL` 조건을 지원하고 여러 열을 AND로 조합합니다.
+- **세부 날짜 범위**: `checked_at` 같은 시각 컬럼은 **초 단위까지** 시작·종료를 지정하거나 `최근 1시간`/`오늘`/`24시간`/`7일`/`30일` 프리셋으로 바로 좁힐 수 있습니다.
+- **컬럼 숨기기**: `컬럼 n/m`에서 표시할 열만 골라 숨길 수 있고, 선택은 테이블별로 브라우저에 저장됩니다.
+- **스키마 확인**: `CREATE TABLE` DDL 원문, 컬럼 타입·`NOT NULL`·`PK`, 인덱스 구성, 외래키 동작(`ON DELETE CASCADE`).
+- **행 상세 패널**: 긴 텍스트(`preview_text`)를 잘리지 않은 전체 값으로 확인, `BLOB`은 크기만 표시, `JSON 복사`.
+- **조회 전용 SQL 콘솔**: `SELECT` / `WITH` / `VALUES` / `PRAGMA` / `EXPLAIN` 단일 조회문만 실행되며, 예시 쿼리 6종을 제공합니다.
+- **무결성 보장**: 문장 검사 + SQLite `PRAGMA query_only` 2단계 차단으로 관제가 계속 돌아가는 중에도 어떤 쓰기도 발생하지 않습니다.
+
 ---
 
 ## 빠른 실행 (Windows)
@@ -43,13 +54,24 @@
 ### 방법 1. 무설치 포터블 버전 (권장 · 업무망/폐쇄망)
 1. [GitHub Releases](https://github.com/rhtlsmaker/SitePulse/releases/latest)에서 **`SitePulse-Portable-win-x64.zip`**을 내려받아 원하는 폴더에 압축을 풉니다.
 2. *(선택)* `monitors.example.json`을 `monitors.json`으로 복사해 모니터링할 사내/외부 URL을 미리 적어둡니다.
-3. **`SitePulse.bat`**을 더블클릭하면 Node.js 설치나 외부 다운로드 없이 `http://127.0.0.1:4174` 대시보드가 열립니다.
-   - OpenJS 공식 디지털 서명 원본 `runtime/node.exe`와 단일 번들 JS(`app/sitepulse.mjs`)만 포함되어 미서명 `.exe` 백신 오탐 없이 실행됩니다.
+3. **`SitePulse.exe`를 더블클릭**하면 Node.js 설치나 외부 다운로드 없이 `http://127.0.0.1:4174` 대시보드가 열립니다.
+   - 실행 파일 **하나**에 서버가 모두 들어 있고, `web` 폴더는 화면 자산입니다. 폴더째 복사하면 다른 PC에서도 그대로 동작합니다.
+   - 백그라운드에 감시 스크립트를 두지 않으며, **PowerShell 을 호출하지 않습니다**. 이미 실행 중이면 새 프로세스를 띄우지 않고 기존 화면만 다시 엽니다.
+
+| 실행 방법 | 용도 |
+|---|---|
+| **`SitePulse.exe` 더블클릭** | 권장. 콘솔 없이 바로 실행 |
+| `SitePulse.bat` | 콘솔 창에서 옵션을 줄 때 (`SitePulse.bat ui --port 4200`). cmd 명령만 사용 |
+| `python run.py` | Python 이 있는 환경에서 동일하게 실행 (`run.py`는 표준 라이브러리만 사용) |
+
+> `SitePulse.exe`는 Node.js 공식 바이너리에 앱을 결합한 무서명 실행 파일입니다. 사내 정책상 무서명 exe가 차단되면, 서명된 `node.exe`로 실행하는 `SitePulse.bat` 방식을 IT 담당자와 협의하세요.
 
 ### 방법 2. 소스에서 직접 실행
 - 요구 사항: **Node.js 22.5+** (내장 `node:sqlite` 사용), **Microsoft Edge 또는 Google Chrome**
 - 폴더 안의 **`SitePulse.bat`**을 더블클릭하면 최초 1회 `npm install` 및 `npm run build:all` 후 자동 실행됩니다.
-- 직접 포터블 패키지 생성: `npm run build:portable` → `release/SitePulse-Portable/` 생성
+- `python run.py` 로도 실행할 수 있습니다(내부적으로 `dist/cli.js` 실행).
+- 직접 포터블 패키지 생성: `npm run build:portable` → `release/SitePulse-Portable/` (`SitePulse.exe` 포함)
+- 단일 실행 파일만 생성: `npm run build:exe`
 
 ---
 

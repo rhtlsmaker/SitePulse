@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { SiteMonitorManager } from './monitor/index.js';
-import { startUiServer } from './ui/index.js';
+import { isSitePulseRunning, openInBrowser, startUiServer } from './ui/index.js';
 
 interface UiOptions {
   host: string;
@@ -64,6 +64,14 @@ export function createCli(): Command {
       } catch (error) {
         const code = (error as NodeJS.ErrnoException)?.code;
         if (code !== 'EADDRINUSE' || port === 0) throw error;
+        // Double-clicking the launcher twice must not start a second monitoring
+        // process: if our own UI already owns the port, just surface it.
+        const running = await isSitePulseRunning(options.host, port);
+        if (running) {
+          console.log(`SitePulse is already running at ${running}`);
+          if (options.open) await openInBrowser(running);
+          return;
+        }
         handle = await startUiServer({
           host: options.host,
           port: 0,
@@ -140,12 +148,17 @@ export function createCli(): Command {
 }
 
 function isMainEntry(): boolean {
-  if (!process.argv[1]) return false;
-  const selfPath = resolve(fileURLToPath(import.meta.url));
-  const invokedPath = resolve(process.argv[1]);
-  return process.platform === 'win32'
-    ? selfPath.toLowerCase() === invokedPath.toLowerCase()
-    : selfPath === invokedPath;
+  // Bundled/CJS builds have no usable import.meta.url; treat those as imported.
+  try {
+    if (!process.argv[1]) return false;
+    const selfPath = resolve(fileURLToPath(import.meta.url));
+    const invokedPath = resolve(process.argv[1]);
+    return process.platform === 'win32'
+      ? selfPath.toLowerCase() === invokedPath.toLowerCase()
+      : selfPath === invokedPath;
+  } catch {
+    return false;
+  }
 }
 
 if (isMainEntry()) {

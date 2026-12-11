@@ -76,10 +76,61 @@ set SITE_PULSE_MONITOR_CONCURRENCY=2
 | 화면 전환 속도 | `천천히 (1.4초)` | `보통 (1.0초)`, `천천히 (1.4초)`, `아주 천천히 (2.2초)` | 전환 애니메이션 재생 시간 |
 | 전용 월보드 URL | — | `?view=live&standalone=1` | 상단 바·사이드바 없이 월보드만 전체 창 표시 |
 | 특정 사이트 바로 열기 | — | `?view=live&target=<targetId>` | 지정한 사이트를 첫 화면으로 월보드 실행 |
+| DB 뷰어 바로 열기 | — | `?view=db` | `site-pulse.db` 조회 전용 뷰어를 바로 표시 |
+
+---
+
+## 4-1. DB 뷰어 API (조회 전용)
+
+`site-pulse.db`를 읽기 전용으로 노출하는 내부 API입니다. 기본 바인딩이 `127.0.0.1`이고 `POST`는 `Origin` 검증을 통과해야 하며, 모든 경로가 쓰기를 수행하지 않습니다.
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| `GET` | `/api/db` | 파일 크기·페이지 수·테이블별 행 수/용량 등 DB 요약 |
+| `GET` | `/api/db/tables/{table}/rows` | 행 목록. 쿼리: `limit`(1~1000), `offset`, `order`, `dir`(`asc`/`desc`), `q`(전체 컬럼 검색), `filters`(컬럼별 필터 JSON) |
+| `GET` | `/api/db/tables/{table}/rows/{rowid}` | 행 1건의 전체 값(긴 텍스트 미절단) |
+| `GET` | `/api/db/tables/{table}/schema` | DDL·컬럼·인덱스·외래키 |
+| `GET` | `/api/db/tables/{table}/export.csv` | 필터·정렬을 그대로 적용한 UTF-8 BOM CSV (최대 200,000행) |
+| `POST` | `/api/db/query` | 조회 전용 SQL 실행. 본문 `{"sql":"SELECT ...","limit":500}` |
+
+> `POST /api/db/query`는 `SELECT` / `WITH` / `VALUES` / `PRAGMA` / `EXPLAIN`으로 시작하는 **단일 문장**만 허용하고, 실행 중에는 SQLite `PRAGMA query_only`가 켜져 엔진 레벨에서 쓰기를 거부합니다.
+
+### 컬럼별 필터 (`filters` 파라미터)
+
+`filters`는 URL 인코딩한 JSON 배열이며, 여러 조건은 모두 **AND**로 결합되고 `q`(전체 검색)와도 AND로 함께 적용됩니다. 값은 컬럼 타입(`INTEGER`/`TEXT`/`BLOB`)에 맞춰 서버에서 자동 변환됩니다.
+
+```jsonc
+[
+  { "column": "checked_at", "op": "between",
+    "value": "2026-12-11T00:00:00.000Z", "value2": "2026-12-11T12:00:00.000Z",
+    "isDate": true },
+  { "column": "duration_ms", "op": "gte", "value": "300" },
+  { "column": "healthy", "op": "equals", "value": "0" },
+  { "column": "error", "op": "isNotNull" }
+]
+```
+
+| 필드 | 필수 | 설명 |
+|---|---|---|
+| `column` | O | 대상 컬럼명. 존재하지 않으면 `400 BAD_REQUEST` |
+| `op` | O | `contains` `notContains` `equals` `notEquals` `startsWith` `endsWith` `gt` `gte` `lt` `lte` `between` `isNull` `isNotNull` |
+| `value` | 조건부 | `between`이면 시작 값, 그 외 비교·문자열 조건의 값 |
+| `value2` | 조건부 | `between`의 끝 값 |
+| `isDate` | X | `true`면 `value`/`value2`를 ISO-8601로 정규화한 뒤 타임스탬프로 비교 (초 단위까지 정확) |
+
+> `BLOB` 컬럼은 `isNull`/`isNotNull` 외 필터를 지원하지 않으며, 최대 64개까지 지정할 수 있습니다.
 
 ---
 
 ## 5. CLI 명령어 및 서버 옵션
+
+### 실행 파일 선택
+
+| 파일 | 설명 |
+|---|---|
+| `SitePulse.exe` | 포터블 실행 파일 하나에 서버가 포함. 인자 없이 실행하면 `ui --open` 과 동일하며, 이미 실행 중이면 기존 인스턴스를 재사용합니다 |
+| `SitePulse.bat` | `SitePulse.exe` 에 인자를 그대로 전달 (`SitePulse.bat ui --port 4200`). cmd 명령만 사용하며 PowerShell 을 호출하지 않습니다 |
+| `run.py` | `python run.py [인자]`. `SitePulse.exe` → 번들 런타임 → `dist/cli.js` 순으로 찾아 실행합니다 (표준 라이브러리만 사용) |
 
 ### `site-pulse ui` (웹 대시보드 & 실시간 스케줄러)
 

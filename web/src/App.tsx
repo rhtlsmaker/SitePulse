@@ -1,9 +1,10 @@
 import * as React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import type { MonitorListResponse } from '../../src/types/monitor.js';
+import { DbViewerView } from './components/DbViewer.js';
 import { LiveWallboardView, MonitorView } from './components/MonitorView.js';
 
-type MainView = 'Monitor' | 'Live';
+type MainView = 'Monitor' | 'Live' | 'Db';
 type SidebarStatusFilter = 'all' | 'err' | '5xx' | '4xx' | 'ok';
 
 function readInitialRoute(): { view: MainView; targetId: string; standalone: boolean } {
@@ -13,6 +14,7 @@ function readInitialRoute(): { view: MainView; targetId: string; standalone: boo
   const targetId = params.get('target') ?? '';
   const standalone = params.get('standalone') === '1';
   if (rawView === 'live') return { view: 'Live', targetId, standalone };
+  if (rawView === 'db') return { view: 'Db', targetId, standalone: false };
   return { view: 'Monitor', targetId, standalone: false };
 }
 
@@ -66,10 +68,15 @@ export function App() {
     );
   }
 
+  // The DB viewer needs the full canvas width, so the monitor filter sidebar
+  // steps aside while it is open.
+  const sidebarVisible = sidebarOpen && view !== 'Db';
+
   return (
-    <div className={`ub-app ${sidebarOpen ? '' : 'is-sidebar-collapsed'}`}>
+    <div className={`ub-app ${sidebarVisible ? '' : 'is-sidebar-collapsed'}`}>
       <header className="ub-header">
         <div className="ub-header-left">
+          {view !== 'Db' && (
           <button
             type="button"
             className="ub-collapse-circle"
@@ -79,6 +86,7 @@ export function App() {
           >
             {sidebarOpen ? '◧' : '◨'}
           </button>
+          )}
           <a
             className="ub-wordmark"
             href="#"
@@ -105,6 +113,14 @@ export function App() {
             >
               라이브 화면
               <span className="ub-neon-dot" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`ub-top-link ${view === 'Db' ? 'is-active' : ''}`}
+              onClick={() => setView('Db')}
+              title="로컬 SQLite(site-pulse.db) 열람"
+            >
+              DB 뷰어
             </button>
             <span className="ub-nav-sep" aria-hidden="true" />
             <a
@@ -162,6 +178,7 @@ export function App() {
       </header>
 
       <div className="ub-body">
+        {sidebarVisible && (
         <aside className={`ub-sidebar ${sidebarOpen ? '' : 'is-collapsed'}`} aria-label="관제 필터 사이드바">
           <div className="ub-sidebar-head">
             <div className="ub-sidebar-title-group">
@@ -262,9 +279,10 @@ export function App() {
             <p>모든 점검 로그와 실제 렌더링 스크린샷은 외부 전송 없이 이 PC의 <code>site-pulse.db</code>와 <code>monitors.json</code>에만 저장돼요.</p>
           </div>
         </aside>
+        )}
 
         <main className="ub-main">
-          <div className="ub-content">
+          <div className={`ub-content ${view === 'Db' ? 'is-wide' : ''}`}>
             {view === 'Monitor' && (
               <MonitorView
                 externalQuery={globalQuery}
@@ -280,6 +298,7 @@ export function App() {
               />
             )}
             {view === 'Live' && <LiveWallboardView initialTargetId={liveTargetId || undefined} />}
+            {view === 'Db' && <DbViewerView />}
           </div>
         </main>
       </div>

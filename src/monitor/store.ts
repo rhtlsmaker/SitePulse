@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
+import { DbInspector } from '../db/inspector.js';
 import type { MonitorCheckRecord, MonitorLogQuery, MonitorTarget } from '../types/index.js';
 
 const SCHEMA = `
@@ -122,8 +123,11 @@ function mapCheck(row: SqlRow): MonitorCheckRecord {
 
 export class MonitorStore {
   private db: DatabaseSync | undefined;
+  private readonly dbPath: string;
+  private inspector: DbInspector | undefined;
 
   constructor(dbPath: string) {
+    this.dbPath = dbPath;
     if (dbPath !== ':memory:' && dbPath !== '') mkdirSync(dirname(dbPath), { recursive: true });
     const db = new DatabaseSync(dbPath);
     try {
@@ -141,6 +145,14 @@ export class MonitorStore {
   private database(): DatabaseSync {
     if (!this.db) throw new Error('MonitorStore is closed');
     return this.db;
+  }
+
+  /** Read-only viewer bound to this store's live connection. */
+  createInspector(): DbInspector {
+    if (!this.inspector) {
+      this.inspector = new DbInspector(this.database(), { dbPath: this.dbPath });
+    }
+    return this.inspector;
   }
 
   addTarget(target: MonitorTarget): void {
@@ -330,6 +342,7 @@ export class MonitorStore {
   close(): void {
     const db = this.db;
     this.db = undefined;
+    this.inspector = undefined;
     db?.close();
   }
 }

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import * as cheerio from 'cheerio';
+import { DbInspector } from '../db/inspector.js';
 import { assertSeedHostAllowed, createHttpFetcher, parseSeedUrl } from '../net/index.js';
 import type {
   FetchResponse,
@@ -496,6 +497,12 @@ export class SiteMonitorManager {
       target,
       ...this.store.queryChecks(id, query),
     };
+  }
+
+  /** Read-only SQLite viewer over the live monitoring database connection. */
+  getDbInspector(): DbInspector {
+    if (this.closed) throw new MonitorError('CONFLICT', 'Monitor manager is closed');
+    return this.store.createInspector();
   }
 
   subscribe(listener: (event: MonitorEvent) => void): () => void {

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { MonitorError, type SiteMonitorManager } from '../monitor/index.js';
 import type { MonitorLogStatusFilter, MonitorTargetInput } from '../types/index.js';
+import { handleDbApiRequest } from './db-api.js';
 import { isAllowedOrigin } from './security.js';
 
 const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8' };
@@ -48,6 +49,10 @@ export async function handleApiRequest(
   if ((req.method === 'POST' || req.method === 'DELETE') && !isAllowedOrigin(req.headers.origin, serverHost, serverPort)) {
     sendJson(res, 403, { error: 'Origin is not allowed', code: 'CSRF_BLOCKED' });
     return true;
+  }
+
+  if (parsed.pathname === '/api/db' || parsed.pathname.startsWith('/api/db/')) {
+    return handleDbApiRequest(req, res, monitorManager, parsed);
   }
 
   try {

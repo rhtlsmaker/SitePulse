@@ -9,9 +9,21 @@
 
 ### 방법 A. 무설치 포터블 패키지 사용 (업무망·폐쇄망 권장)
 1. [GitHub Releases](https://github.com/rhtlsmaker/SitePulse/releases/latest)에서 `SitePulse-Portable-win-x64.zip`을 다운로드해 원하는 경로(예: `D:\Tools\SitePulse`)에 압축을 풉니다.
-2. 폴더 안의 **`SitePulse.bat`**을 더블클릭합니다.
+2. 폴더 안의 **`SitePulse.exe`**를 더블클릭합니다.
    - Node.js 설치, `npm install`, 인터넷 연결이 전혀 필요 없습니다.
    - 브라우저가 자동으로 `http://127.0.0.1:4174`를 엽니다.
+   - 이미 실행 중이면 새 프로세스를 띄우지 않고 "already running" 안내 후 기존 화면을 다시 엽니다.
+
+**실행 파일 선택 가이드**
+
+| 파일 | 설명 |
+|---|---|
+| **`SitePulse.exe`** | 실행 파일 하나에 서버가 모두 포함. 더블클릭만 하면 됩니다 (권장) |
+| `SitePulse.bat` | 콘솔에서 옵션을 줄 때 사용. cmd 명령만 쓰고 PowerShell 을 호출하지 않습니다 |
+| `run.py` | Python 이 설치된 환경에서 `python run.py` 로 동일하게 실행 (표준 라이브러리만 사용) |
+
+> 폴더 안의 `web` 폴더는 화면 자산입니다. 폴더째 복사하면 다른 PC에서도 그대로 동작하며, 기존 로그를 함께 옮기려면 `site-pulse.db` 와 `monitors.json` 을 같은 폴더에 두세요.
+> `SitePulse.exe` 는 서명이 없는 실행 파일입니다. 사내 정책상 무서명 exe가 차단되면 서명된 `node.exe` 로 실행하는 방식(`SitePulse.bat` + `runtime` 구성)을 IT 담당자와 협의하세요.
 
 ### 방법 B. 소스 코드에서 실행
 1. Node.js 22.5 이상이 설치된 PC에서 최초 1회 실행하거나 아래 명령으로 빌드합니다.
@@ -19,11 +31,13 @@
    npm install
    npm run build:all
    ```
-2. 이후 **`SitePulse.bat`**을 더블클릭해 실행합니다.
+2. 이후 **`SitePulse.bat`** 또는 **`python run.py`** 로 실행합니다.
+   - 단일 실행 파일 생성: `npm run build:exe`
+   - 무설치 포터블 패키지 생성: `npm run build:portable`
 
 ### 종료 방법
 - **브라우저 탭만 닫기**: 콘솔 창이 열려 있는 동안 백그라운드 모니터링과 DB 로그 수집이 계속 유지됩니다.
-- **완전 종료**: 함께 열린 **`SitePulse.bat` 콘솔 창을 닫거나(`X`) `Ctrl+C`**를 누르면 서버와 SQLite DB 핸들이 안전하게 종료됩니다.
+- **완전 종료**: 함께 열린 콘솔 창(`SitePulse.exe` 또는 `SitePulse.bat`)을 닫거나(`X`) `Ctrl+C`를 누르면 서버와 SQLite DB 핸들이 안전하게 종료됩니다.
 
 ---
 
@@ -35,6 +49,7 @@
 | **좌측 관제 필터 사이드바** | 상태 필터 체크리스트(`전체` / `정상` / `4xx` / `5xx` / `ERR`), `🔥 실시간 관제 현황` Top 5(장애·지연 사이트 우선 표시) 위젯 |
 | **URL 모니터링** | 리스트/카드 뷰, 행별 응답시간 Area 그래프, 썸네일, 성능 막대그래프, 사이트별 가용성 분포, SQLite DB 누적 로그 모달 |
 | **라이브 화면** | 시네마틱 8종 전환 효과 + 자동 믹스가 적용된 순차 자동 전환 월보드, 전체 모아보기, 전체 화면 |
+| **DB 뷰어** | `site-pulse.db` 전체 테이블 열람, 정렬·검색·페이지 이동, 스키마/인덱스/외래키 확인, 조회 전용 SQL 콘솔, CSV 내보내기 |
 
 ---
 
@@ -102,7 +117,102 @@
 
 ---
 
-## 5. 시네마틱 라이브 화면 (월보드) 설정 및 조작
+## 5. DB 뷰어 (조회 전용 SQLite 브라우저)
+
+상단 메뉴 **`DB 뷰어`**(또는 `?view=db`)를 열면 `site-pulse.db`에 실제로 저장된 모든 데이터를 직접 열람할 수 있습니다. **읽기 전용**이며 어떤 경로로도 DB에 쓰기가 발생하지 않습니다.
+
+![DB 뷰어 - 데이터 탭](./screenshots/db-viewer-data.png)
+
+### 5-1. 화면 구성
+| 영역 | 설명 |
+|---|---|
+| **상단 요약 바** | DB 파일 경로(클릭 시 복사), 파일 크기, 테이블 수, 총 행 수, SQLite 버전, 페이지 수 × 페이지 크기 |
+| **좌측 테이블 목록** | 테이블/뷰 목록과 각 테이블의 행 수·용량. 클릭하면 해당 테이블 데이터로 전환 |
+| **데이터 탭** | 컬럼 헤더 클릭으로 정렬, **컬럼별 필터**, 전체 컬럼 부분 일치 검색, **컬럼 숨김/표시**, 페이지 크기(`50`~`1000`) 선택, 자동 갱신, `CSV 내보내기` |
+| **스키마 탭** | `CREATE TABLE` DDL 원문, 컬럼 타입·`NOT NULL`·`PK`·기본값, 인덱스(컬럼 구성·`UNIQUE`·`PK` 구분), 외래키와 `ON DELETE`/`ON UPDATE` 동작 |
+| **SQL 콘솔 탭** | 조회 전용 SQL 실행. 예시 쿼리 6종을 한 번에 채워넣을 수 있음 |
+
+> 테이블 컬럼이 화면 폭보다 많으면 **가로 스크롤**로 전부 확인할 수 있습니다. 상단 우측 `컬럼 n/m` 버튼에서 표시할 컬럼을 직접 고를 수도 있습니다.
+
+### 5-2. 컬럼별 필터 & 세부 날짜 범위
+
+각 컬럼 헤더 오른쪽의 **깔때기 아이콘(▽)** 을 누르면 그 열만 대상으로 하는 필터 창이 열립니다. 필터는 여러 열에 동시에 걸 수 있고, 모두 **AND**로 결합됩니다. 적용 중인 필터는 그리드 위 칩(chip)으로 표시되며 칩의 `✕`로 하나씩, `전체 해제`로 한 번에 해제합니다.
+
+| 컬럼 유형 | 사용할 수 있는 조건 |
+|---|---|
+| **텍스트** (`id`, `title`, `final_url` …) | 포함 / 미포함 / 같음 / 다름 / 시작 문자 / 끝 문자 / `NULL 값만` / `NULL 제외` |
+| **숫자** (`status_code`, `duration_ms`, `body_bytes` …) | 같음 / 다름 / 초과 / 이상 / 미만 / 이하 / 사이(범위) / `NULL 값만` / `NULL 제외` |
+| **참·거짓** (`healthy`, `paused`, `frame_blocked` …) | 값이 `예(1)` / `아니오(0)`, `NULL 값만`, `NULL 제외` |
+| **날짜·시간** (`checked_at`, `created_at`, `updated_at`) | **초 단위까지** 시작·종료 시각 지정 + 빠른 범위 프리셋 |
+
+**날짜 필터 상세**
+- **빠른 범위**: `최근 1시간` / `오늘` / `최근 24시간` / `최근 7일` / `최근 30일` — 누르면 시작·종료 시각이 즉시 채워집니다.
+- **시작 (이상) / 종료 (이하)** 입력란은 `연-월-일 시:분:초` 단위로 직접 지정할 수 있습니다.
+- 한쪽만 입력하면 `이상` 또는 `이하` 조건 하나로, 둘 다 비우면 필터가 해제됩니다.
+- 화면에 입력한 시각은 **현재 PC 시간대** 기준이며, 저장된 UTC 값과 자동으로 맞춰 비교합니다.
+- `checked_at`처럼 인덱스가 걸린 컬럼은 범위 조건도 그대로 인덱스를 사용합니다.
+
+![DB 뷰어 - 날짜 범위 필터](./screenshots/db-viewer-filter.png)
+
+### 5-3. 컬럼 숨기기 / 다시 표시
+
+상단 우측 **`컬럼 n/m`** 버튼을 누르면 표시할 컬럼을 체크박스로 고를 수 있습니다.
+
+- 체크를 해제하면 그리드에서 즉시 사라지고, 표시 개수가 `컬럼 9/15`처럼 갱신됩니다.
+- `전체 표시` / `모두 숨김` / `기본값` 버튼으로 한 번에 되돌릴 수 있습니다(최소 1개 컬럼은 항상 유지).
+- 선택 상태는 **테이블별로 브라우저에 저장**되어, 새로고침하거나 앱을 다시 열어도 그대로 유지됩니다.
+- 숨긴 컬럼은 표시만 안 될 뿐 데이터·`CSV 내보내기`에는 영향을 주지 않습니다.
+
+![DB 뷰어 - 컬럼 표시 설정](./screenshots/db-viewer-columns.png)
+
+### 5-4. 행 상세 보기
+데이터 그리드에서 아무 행이나 클릭하면 우측에 **행 상세 패널**이 열립니다.
+
+- `preview_text`처럼 긴 텍스트도 **잘리지 않은 전체 값**으로 표시되며, 필요하면 `값 복사`로 그대로 가져갈 수 있습니다.
+- `BLOB` 컬럼(예: `monitor_screenshots.png`)은 원본 바이트 대신 `BLOB 349,610 B`처럼 **크기만** 표시됩니다.
+- `JSON 복사`를 누르면 현재 행 전체를 JSON 객체로 복사합니다.
+- `Esc` 키 또는 우측 상단 `✕`로 닫습니다.
+
+### 5-5. SQL 콘솔 사용 규칙
+실행 가능한 문장은 `SELECT`, `WITH`, `VALUES`, `PRAGMA`, `EXPLAIN`으로 시작하는 **단일 조회문**뿐입니다.
+
+| 입력 | 결과 |
+|---|---|
+| `SELECT * FROM monitor_checks ORDER BY checked_at DESC LIMIT 50;` | 정상 실행 (최대 5,000행까지 표시) |
+| `DELETE FROM monitor_checks` | 차단 — 조회 전용 안내 메시지 표시 |
+| `SELECT 1; DROP TABLE monitor_checks` | 차단 — 한 번에 한 문장만 실행 |
+| `PRAGMA table_info(monitor_checks);` | 정상 실행 |
+
+> 쓰기 시도는 SQL 문장 검사와 SQLite 엔진 레벨 `PRAGMA query_only` **두 단계**에서 막히므로, 쿼리 문법을 우회하더라도 데이터가 변경되지 않습니다. 관제(모니터링)가 계속 로그를 쌓는 중에도 안전하게 조회할 수 있습니다.
+
+### 5-6. 자주 쓰는 조회 예시
+
+![DB 뷰어 - SQL 콘솔](./screenshots/db-viewer-sql.png)
+
+```sql
+-- 사이트별 점검 횟수·장애 횟수·평균 응답시간
+SELECT t.name AS site,
+       COUNT(*) AS checks,
+       SUM(CASE WHEN c.healthy = 0 THEN 1 ELSE 0 END) AS down_count,
+       ROUND(AVG(c.duration_ms)) AS avg_ms,
+       MAX(c.checked_at) AS last_checked_at
+FROM monitor_checks c
+JOIN monitor_targets t ON t.id = c.target_id
+GROUP BY t.name
+ORDER BY checks DESC;
+
+-- 장애(DOWN) 이력만 추출
+SELECT checked_at, t.name AS site, status_code, error, error_code
+FROM monitor_checks c
+JOIN monitor_targets t ON t.id = c.target_id
+WHERE c.healthy = 0
+ORDER BY checked_at DESC
+LIMIT 100;
+```
+
+---
+
+## 6. 시네마틱 라이브 화면 (월보드) 설정 및 조작
 
 상단 메뉴에서 **`라이브 화면`**을 선택하거나 **`월보드 새 창 ↗`**(`?view=live&standalone=1`)을 열면 관제 모니터/TV용 대형 라이브 화면이 표시됩니다.
 
@@ -128,7 +238,7 @@
 
 ---
 
-## 6. 업무망(사내망) 운영 팁 & 문제 해결
+## 7. 업무망(사내망) 운영 팁 & 문제 해결
 
 - **사내 서버가 등록되지 않을 때 (`SSRF_BLOCKED`)**: 사설 IP(`192.168.x.x`, `10.x.x.x`, `localhost` 등)는 반드시 `로컬 / 사설 IP 허용`(`allowPrivateHosts: true`)을 켜야 합니다.
 - **PC CPU/메모리 사용량을 최소화하고 싶을 때**:

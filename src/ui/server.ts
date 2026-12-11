@@ -100,12 +100,40 @@ async function serveEmbedded(
   return true;
 }
 
-/** Open a URL in the user's default browser without spawning a shell. */
+/**
+ * Open a URL in the user's default browser.
+ *
+ * Deliberately avoids `cmd.exe`: `cmd /c start <url>` is one of the constructs
+ * endpoint protection flags most often, and it is unnecessary here. Windows
+ * Explorer performs a ShellExecute on the URL, which is exactly what clicking a
+ * link does. `rundll32` is only a fallback if Explorer cannot be spawned.
+ */
 export async function openInBrowser(url: string): Promise<void> {
   const { execFile } = await import('node:child_process');
-  if (process.platform === 'win32') execFile('cmd', ['/c', 'start', '', url]);
-  else if (process.platform === 'darwin') execFile('open', [url]);
-  else execFile('xdg-open', [url]);
+  const launch = (file: string, args: string[]): Promise<boolean> =>
+    new Promise((resolve) => {
+      try {
+        const child = execFile(file, args, () => {
+          // Explorer exits non-zero even on success, so the exit code is ignored.
+        });
+        child.once('error', () => resolve(false));
+        child.unref();
+        resolve(true);
+      } catch {
+        resolve(false);
+      }
+    });
+
+  if (process.platform === 'win32') {
+    if (await launch('explorer.exe', [url])) return;
+    await launch('rundll32.exe', ['url.dll,FileProtocolHandler', url]);
+    return;
+  }
+  if (process.platform === 'darwin') {
+    await launch('open', [url]);
+    return;
+  }
+  await launch('xdg-open', [url]);
 }
 
 /**

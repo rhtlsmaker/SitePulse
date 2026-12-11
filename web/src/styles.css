@@ -542,12 +542,205 @@ select {
 .wt-rotate-controls { display: inline-flex; align-items: center; gap: 5px; }
 .wt-rotate-controls .wt-icon-btn { margin-left: 0; }
 .wt-rotate-select { display: inline-block; margin-top: 0; height: 32px; padding: 0 28px 0 11px; border: 1px solid var(--border); border-radius: 999px; background-color: var(--panel-raised); color: var(--text); font-size: 11px; font-weight: 600; width: auto; line-height: 1.2; }
-.wt-preview-stage { position: relative; width: 100%; border-radius: 20px; overflow: hidden; }
-.wt-slide-viewport { position: relative; width: 100%; overflow: hidden; border-radius: 20px; background: #000000; }
-.wt-slide-layer { position: relative; z-index: 2; width: 100%; will-change: transform, opacity, filter; }
+.wt-preview-stage {
+  position: relative; width: 100%; border-radius: 22px; overflow: hidden;
+  padding: 2px;
+  background: linear-gradient(135deg, rgb(64 118 255 / 45%), rgb(0 255 81 / 25%), rgb(64 118 255 / 20%));
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 22px 60px rgb(0 0 0 / 50%);
+  transition: background .6s ease, box-shadow .6s ease;
+}
+.wt-preview-stage.is-stage-warn {
+  background: linear-gradient(135deg, rgb(245 158 11 / 62%), rgb(251 191 36 / 26%), rgb(245 158 11 / 30%));
+  box-shadow: 0 0 36px rgb(245 158 11 / 18%), 0 22px 60px rgb(0 0 0 / 50%);
+}
+.wt-preview-stage.is-stage-down {
+  background: linear-gradient(135deg, rgb(255 49 49 / 78%), rgb(239 68 68 / 32%), rgb(255 49 49 / 45%));
+  box-shadow: 0 0 44px rgb(255 49 49 / 26%), 0 22px 60px rgb(0 0 0 / 55%);
+}
+.wt-slide-viewport {
+  position: relative; width: 100%; overflow: hidden; border-radius: 20px; background: #000000;
+  perspective: 1800px; transform-style: preserve-3d;
+}
+.wt-slide-layer {
+  position: relative; z-index: 2; width: 100%;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  will-change: transform, opacity, filter, clip-path;
+}
 .wt-slide-outgoing { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 
-/* Transition 1: Slow Silky Glide (Default) */
+/* Luminous Light Beam Sweep (active during curtain / coverflow / cube) */
+.wt-stage-beam {
+  position: absolute; top: -10%; bottom: -10%; width: 120px; z-index: 4; pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgb(64 118 255 / 38%) 42%, rgb(255 255 255 / 72%) 50%, rgb(0 255 81 / 32%) 58%, transparent);
+  filter: blur(8px);
+}
+.wt-transition-curtain.wt-dir-forward .wt-stage-beam {
+  animation: wt-beam-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.wt-transition-curtain.wt-dir-backward .wt-stage-beam {
+  animation: wt-beam-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes wt-beam-fwd {
+  0% { left: calc(100% - 60px); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 0.9; }
+  100% { left: -120px; opacity: 0; }
+}
+@keyframes wt-beam-bwd {
+  0% { left: -120px; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 0.9; }
+  100% { left: calc(100% - 60px); opacity: 0; }
+}
+
+/* Transition 1: Cinema Curtain Wipe (Luminous Clip-Path Reveal) */
+.wt-transition-curtain.wt-dir-forward .wt-slide-incoming {
+  animation: wt-curtain-in-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.wt-transition-curtain.wt-dir-forward .wt-slide-outgoing {
+  animation: wt-curtain-out-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.wt-transition-curtain.wt-dir-backward .wt-slide-incoming {
+  animation: wt-curtain-in-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.wt-transition-curtain.wt-dir-backward .wt-slide-outgoing {
+  animation: wt-curtain-out-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes wt-curtain-in-fwd {
+  0% { clip-path: inset(0 0 0 100%); transform: scale(1.045); }
+  100% { clip-path: inset(0 0 0 0); transform: scale(1); }
+}
+@keyframes wt-curtain-out-fwd {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1) blur(0); }
+  100% { opacity: 0.25; transform: scale(0.95) translate3d(-4%, 0, 0); filter: brightness(0.45) blur(5px); }
+}
+@keyframes wt-curtain-in-bwd {
+  0% { clip-path: inset(0 100% 0 0); transform: scale(1.045); }
+  100% { clip-path: inset(0 0 0 0); transform: scale(1); }
+}
+@keyframes wt-curtain-out-bwd {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1) blur(0); }
+  100% { opacity: 0.25; transform: scale(0.95) translate3d(4%, 0, 0); filter: brightness(0.45) blur(5px); }
+}
+
+/* Transition 2: 3D Cover Flow Deck */
+.wt-transition-coverflow.wt-dir-forward .wt-slide-incoming {
+  animation: wt-cover-in-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.28, 0.72, 0, 1) both;
+}
+.wt-transition-coverflow.wt-dir-forward .wt-slide-outgoing {
+  animation: wt-cover-out-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.28, 0.72, 0, 1) both;
+}
+.wt-transition-coverflow.wt-dir-backward .wt-slide-incoming {
+  animation: wt-cover-in-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.28, 0.72, 0, 1) both;
+}
+.wt-transition-coverflow.wt-dir-backward .wt-slide-outgoing {
+  animation: wt-cover-out-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.28, 0.72, 0, 1) both;
+}
+@keyframes wt-cover-in-fwd {
+  0% { opacity: 0; transform: translate3d(42%, 0, -260px) rotateY(-34deg) scale(0.82); filter: brightness(0.65); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg) scale(1); filter: brightness(1); }
+}
+@keyframes wt-cover-out-fwd {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg) scale(1); filter: brightness(1) blur(0); }
+  100% { opacity: 0; transform: translate3d(-42%, 0, -260px) rotateY(34deg) scale(0.8); filter: brightness(0.4) blur(4px); }
+}
+@keyframes wt-cover-in-bwd {
+  0% { opacity: 0; transform: translate3d(-42%, 0, -260px) rotateY(34deg) scale(0.82); filter: brightness(0.65); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg) scale(1); filter: brightness(1); }
+}
+@keyframes wt-cover-out-bwd {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg) scale(1); filter: brightness(1) blur(0); }
+  100% { opacity: 0; transform: translate3d(42%, 0, -260px) rotateY(-34deg) scale(0.8); filter: brightness(0.4) blur(4px); }
+}
+
+/* Transition 3: 3D Monolith Cube Turn */
+.wt-transition-cube.wt-dir-forward .wt-slide-incoming {
+  transform-origin: left center;
+  animation: wt-cube-in-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.wt-transition-cube.wt-dir-forward .wt-slide-outgoing {
+  transform-origin: right center;
+  animation: wt-cube-out-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.wt-transition-cube.wt-dir-backward .wt-slide-incoming {
+  transform-origin: right center;
+  animation: wt-cube-in-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.wt-transition-cube.wt-dir-backward .wt-slide-outgoing {
+  transform-origin: left center;
+  animation: wt-cube-out-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes wt-cube-in-fwd {
+  0% { opacity: 0.25; transform: translate3d(50%, 0, -220px) rotateY(72deg); filter: brightness(0.5); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg); filter: brightness(1); }
+}
+@keyframes wt-cube-out-fwd {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg); filter: brightness(1); }
+  100% { opacity: 0; transform: translate3d(-50%, 0, -220px) rotateY(-72deg); filter: brightness(0.3); }
+}
+@keyframes wt-cube-in-bwd {
+  0% { opacity: 0.25; transform: translate3d(-50%, 0, -220px) rotateY(-72deg); filter: brightness(0.5); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg); filter: brightness(1); }
+}
+@keyframes wt-cube-out-bwd {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0deg); filter: brightness(1); }
+  100% { opacity: 0; transform: translate3d(50%, 0, -220px) rotateY(72deg); filter: brightness(0.3); }
+}
+
+/* Transition 4: 3D Glass Card Flip */
+.wt-transition-flip.wt-dir-forward .wt-slide-incoming {
+  animation: wt-flip-in-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.36, 0.66, 0.04, 1) both;
+}
+.wt-transition-flip.wt-dir-forward .wt-slide-outgoing {
+  animation: wt-flip-out-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.36, 0.66, 0.04, 1) both;
+}
+.wt-transition-flip.wt-dir-backward .wt-slide-incoming {
+  animation: wt-flip-in-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.36, 0.66, 0.04, 1) both;
+}
+.wt-transition-flip.wt-dir-backward .wt-slide-outgoing {
+  animation: wt-flip-out-bwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.36, 0.66, 0.04, 1) both;
+}
+@keyframes wt-flip-in-fwd {
+  0% { transform: scale(0.86) rotateY(180deg); filter: brightness(0.75); }
+  50% { transform: scale(0.9) rotateY(90deg); }
+  100% { transform: scale(1) rotateY(0deg); filter: brightness(1); }
+}
+@keyframes wt-flip-out-fwd {
+  0% { transform: scale(1) rotateY(0deg); filter: brightness(1); }
+  50% { transform: scale(0.9) rotateY(-90deg); }
+  100% { transform: scale(0.86) rotateY(-180deg); filter: brightness(0.5); }
+}
+@keyframes wt-flip-in-bwd {
+  0% { transform: scale(0.86) rotateY(-180deg); filter: brightness(0.75); }
+  50% { transform: scale(0.9) rotateY(-90deg); }
+  100% { transform: scale(1) rotateY(0deg); filter: brightness(1); }
+}
+@keyframes wt-flip-out-bwd {
+  0% { transform: scale(1) rotateY(0deg); filter: brightness(1); }
+  50% { transform: scale(0.9) rotateY(90deg); }
+  100% { transform: scale(0.86) rotateY(180deg); filter: brightness(0.5); }
+}
+
+/* Transition 5: Circular Iris Aperture Reveal */
+.wt-transition-iris .wt-slide-incoming {
+  animation: wt-iris-in var(--wt-transition-ms, 1400ms) cubic-bezier(0.28, 0.72, 0, 1) both;
+}
+.wt-transition-iris .wt-slide-outgoing {
+  animation: wt-iris-out var(--wt-transition-ms, 1400ms) cubic-bezier(0.28, 0.72, 0, 1) both;
+}
+@keyframes wt-iris-in {
+  0% { clip-path: circle(0% at 50% 50%); transform: scale(1.06); }
+  100% { clip-path: circle(130% at 50% 50%); transform: scale(1); }
+}
+@keyframes wt-iris-out {
+  0% { opacity: 1; transform: scale(1); filter: blur(0) brightness(1); }
+  100% { opacity: 0.25; transform: scale(0.94); filter: blur(8px) brightness(0.45); }
+}
+
+/* Transition 6: Slow Silky Glide */
 .wt-transition-glide.wt-dir-forward .wt-slide-incoming {
   animation: wt-glide-in-fwd var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }
@@ -579,7 +772,7 @@ select {
   100% { opacity: 0; transform: translate3d(14%, 0, 0) scale(0.94); filter: blur(6px); }
 }
 
-/* Transition 2: Slow Overlapping Crossfade */
+/* Transition 7: Slow Overlapping Crossfade */
 .wt-transition-fade .wt-slide-incoming {
   animation: wt-fade-in var(--wt-transition-ms, 1400ms) cubic-bezier(0.4, 0, 0.2, 1) both;
 }
@@ -595,7 +788,7 @@ select {
   to { opacity: 0; transform: scale(0.975); }
 }
 
-/* Transition 3: Slow Cinema Depth Zoom */
+/* Transition 8: Slow Cinema Depth Zoom */
 .wt-transition-zoom .wt-slide-incoming {
   animation: wt-zoom-in var(--wt-transition-ms, 1400ms) cubic-bezier(0.32, 0.72, 0, 1) both;
 }

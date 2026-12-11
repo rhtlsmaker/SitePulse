@@ -1042,8 +1042,11 @@ export function LiveWallboardView({
   );
 }
 
-type TransitionPreset = 'glide' | 'fade' | 'zoom';
+type ConcreteTransition = 'curtain' | 'coverflow' | 'cube' | 'flip' | 'iris' | 'glide' | 'zoom' | 'fade';
+type TransitionPreset = 'auto' | ConcreteTransition;
 type SlideDirection = 'forward' | 'backward';
+
+const AUTO_MIX_ORDER: readonly ConcreteTransition[] = ['curtain', 'coverflow', 'cube', 'iris', 'flip', 'glide'];
 
 interface SlideSnapshot {
   key: string;
@@ -1113,10 +1116,13 @@ function LivePreview({
   const [galleryMode, setGalleryMode] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const [rotateSec, setRotateSec] = useState(5);
-  const [transitionPreset, setTransitionPreset] = useState<TransitionPreset>('glide');
+  const [transitionPreset, setTransitionPreset] = useState<TransitionPreset>('curtain');
   const [transitionMs, setTransitionMs] = useState(1400);
   const [slideDirection, setSlideDirection] = useState<SlideDirection>('forward');
   const [slideSeq, setSlideSeq] = useState(0);
+  const activeTransition: ConcreteTransition = transitionPreset === 'auto'
+    ? (AUTO_MIX_ORDER[slideSeq % AUTO_MIX_ORDER.length] ?? 'curtain')
+    : transitionPreset;
   const [outgoingSlide, setOutgoingSlide] = useState<SlideSnapshot | null>(null);
   const [rotateResetTick, setRotateResetTick] = useState(0);
   const [capturing, setCapturing] = useState(false);
@@ -1281,9 +1287,15 @@ function LivePreview({
                 value={transitionPreset}
                 onChange={(e) => setTransitionPreset(e.currentTarget.value as TransitionPreset)}
               >
-                <option value="glide">스르륵 슬라이드</option>
-                <option value="fade">크로스페이드</option>
-                <option value="zoom">시네마 줌</option>
+                <option value="curtain">✨ 시네마 커튼 와이프</option>
+                <option value="coverflow">🎬 3D 커버플로우</option>
+                <option value="cube">🧊 3D 큐브 회전</option>
+                <option value="flip">🪞 3D 카드 플립</option>
+                <option value="iris">◎ 아이리스 조리개</option>
+                <option value="glide">🌊 스르륵 슬라이드</option>
+                <option value="zoom">🔭 시네마 줌</option>
+                <option value="fade">🌫 크로스페이드</option>
+                <option value="auto">🎲 시네마 자동 믹스</option>
               </select>
               <select
                 className="wt-rotate-select"
@@ -1424,7 +1436,7 @@ function LivePreview({
             </span>
           </div>
           <div
-            className={`wt-preview-stage wt-transition-${transitionPreset} wt-dir-${slideDirection} ${fullHeight ? 'is-full-height' : ''}`}
+            className={`wt-preview-stage wt-transition-${activeTransition} wt-dir-${slideDirection} ${summary.latestCheck && isDownCheck(summary.latestCheck) ? 'is-stage-down' : summary.latestCheck && isWarnCheck(summary.latestCheck) ? 'is-stage-warn' : 'is-stage-ok'} ${fullHeight ? 'is-full-height' : ''}`}
             style={{ '--wt-transition-ms': `${transitionMs}ms` } as React.CSSProperties}
           >
             <div
@@ -1498,6 +1510,9 @@ function LivePreview({
               >
                 {renderSlideMedia(summary, mode, false)}
               </div>
+              {outgoingSlide && (
+                <div key={`beam-${slideSeq}`} className="wt-stage-beam" aria-hidden="true" />
+              )}
             </div>
 
             {monitors.length > 1 && (

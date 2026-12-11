@@ -40,10 +40,12 @@
 - **Microsoft Edge 또는 Google Chrome** (실제 사이트 화면 캡처용, Windows 기본 Edge 자동 감지)
 
 ### 실행
-1. 폴더 안의 **`SitePulse.bat`**을 더블클릭합니다.
-   - 최초 실행 시 `npm install`과 `npm run build:all`을 자동 처리한 뒤 `http://127.0.0.1:4174` 대시보드를 엽니다.
-2. **폐쇄망 포터블 배포 (`npm run build:portable`)**:
-   - `release/SitePulse-Portable/` 폴더 하나만 복사해 가면 Node.js 설치 없이 바로 실행됩니다.
+1. **무설치 포터블 버전 (권장 · 업무망/폐쇄망)**:
+   - [GitHub Releases](https://github.com/rhtlsmaker/SitePulse/releases/latest)에서 **`SitePulse-Portable-win-x64.zip`**을 내려받아 압축을 풀고 **`SitePulse.bat`**을 더블클릭하면 Node.js 설치나 외부 다운로드 없이 바로 실행됩니다.
+2. **소스에서 직접 실행**:
+   - 폴더 안의 **`SitePulse.bat`**을 더블클릭합니다. 최초 실행 시 `npm install`과 `npm run build:all`을 자동 처리한 뒤 `http://127.0.0.1:4174` 대시보드를 엽니다.
+3. **직접 포터블 패키지 생성 (`npm run build:portable`)**:
+   - `release/SitePulse-Portable/` 폴더가 생성되며 OpenJS 공식 디지털 서명 `node.exe`와 단일 번들 JS(`sitepulse.mjs`)만 포함됩니다.
 
 ---
 

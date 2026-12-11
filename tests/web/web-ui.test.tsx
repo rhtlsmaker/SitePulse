@@ -104,7 +104,7 @@ export function registerWebUiTests() {
         },
       }));
       expect(livePreview).toContain('sandbox="allow-scripts allow-same-origin allow-forms"');
-      expect(livePreview).toContain('wt-transition-glide');
+      expect(livePreview).toContain('wt-transition-curtain');
 
       const multiWallboard = render(createElement(LiveWallboardView, {
         initialData: {
@@ -118,9 +118,12 @@ export function registerWebUiTests() {
           ],
         },
       }));
-      expect(multiWallboard).toContain('스르륵 슬라이드');
-      expect(multiWallboard).toContain('크로스페이드');
-      expect(multiWallboard).toContain('시네마 줌');
+      expect(multiWallboard).toContain('시네마 커튼 와이프');
+      expect(multiWallboard).toContain('3D 커버플로우');
+      expect(multiWallboard).toContain('3D 큐브 회전');
+      expect(multiWallboard).toContain('3D 카드 플립');
+      expect(multiWallboard).toContain('아이리스 조리개');
+      expect(multiWallboard).toContain('시네마 자동 믹스');
       expect(multiWallboard).toContain('천천히 (1.4초)');
       expect(multiWallboard).toContain('아주 천천히 (2.2초)');
       expect(multiWallboard).toContain('wt-stage-dock');

@@ -561,6 +561,7 @@ export class SiteMonitorManager {
         maxRedirects: 5,
         maxBodyBytes: 2 * 1024 * 1024,
         allowPrivateHosts: target.allowPrivateHosts,
+        ignoreSslErrors: true,
         signal: controller.signal,
       });
     } catch (error) {

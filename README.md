@@ -87,4 +87,5 @@ $env:SITE_PULSE_MONITOR_CONCURRENCY = "2"
 ## 보안 설계
 - **로컬 바인딩 기본값**: 웹 서버는 `127.0.0.1:4174`에만 바인딩되며 `Origin` 검증으로 CSRF 요청을 차단합니다.
 - **SSRF 방어**: 기본적으로 `localhost` 및 사설 IP 대역 접근을 차단하며, 대상별 `allowPrivateHosts`를 명시적으로 켠 경우에만 허용합니다.
+- **SSL/TLS 인증서 오류 무시 접속**: 자체 서명(Self-signed)·만료·사내 CA·도메인 불일치 HTTPS 사이트도 HTTP 점검과 헤드리스 브라우저 화면 캡처(`--ignore-certificate-errors`) 모두 차단 없이 접속·모니터링합니다.
 - **안전한 미리보기 & 이스케이프**: HTML 스냅샷은 `sandbox=""` 및 엄격한 CSP 헤더로 격리됩니다.

@@ -65,6 +65,8 @@ export async function captureSiteScreenshot(
     await new Promise<void>((resolve, reject) => {
       const args = [
         '--headless=new',
+        '--ignore-certificate-errors',
+        '--allow-insecure-localhost',
         '--disable-gpu',
         '--disable-extensions',
         '--disable-sync',

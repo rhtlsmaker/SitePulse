@@ -12,6 +12,8 @@ export interface FetchRequest {
   maxRedirects: number;
   maxBodyBytes: number;
   allowPrivateHosts: boolean;
+  /** Ignore TLS/SSL certificate errors (self-signed, expired, mismatched host). Defaults to true in SitePulse. */
+  ignoreSslErrors?: boolean;
   allowedHosts?: string[];
   textOnly?: boolean;
   signal?: AbortSignal;

@@ -1,4 +1,8 @@
+import type { IncomingMessage } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import type { Readable } from 'node:stream';
 import { TextDecoder } from 'node:util';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import type {
   Fetcher,
   FetchRequest,
@@ -244,6 +248,59 @@ export class HttpFetcher implements Fetcher {
         }
         visitedHops.add(hop.toString());
 
+        const ignoreSslErrors = request.ignoreSslErrors !== false;
+        if (hop.protocol === 'https:' && ignoreSslErrors) {
+          const hopResult = await this.fetchInsecureHttpsHop(
+            hop,
+            request,
+            controller.signal,
+            () => timedOut,
+          );
+          if (hopResult.statusCode >= 300 && hopResult.statusCode < 400) {
+            const location = hopResult.headers.location;
+            hopResult.cancel();
+            if (!location) {
+              return build({
+                error: `Redirect response (${hopResult.statusCode}) missing Location header`,
+                errorCode: 'NETWORK_ERROR',
+                finalUrl: hop.toString(),
+                statusCode: hopResult.statusCode,
+                headers: hopResult.headers,
+                setCookies: hopResult.setCookies,
+                contentType: hopResult.contentType,
+                redirectChain,
+              });
+            }
+            redirectChain.push({ url: hop.toString(), statusCode: hopResult.statusCode, location });
+            if (redirectCount + 1 > request.maxRedirects) {
+              return build({
+                error: `Too many redirects (limit ${request.maxRedirects})`,
+                errorCode: 'MAX_REDIRECTS',
+                finalUrl: hop.toString(),
+                redirectChain,
+              });
+            }
+            hopUrl = new URL(location, hop).toString();
+            continue;
+          }
+          const bodyResult = await hopResult.readBody();
+          return build({
+            finalUrl: hop.toString(),
+            statusCode: hopResult.statusCode,
+            ok: hopResult.statusCode >= 200 && hopResult.statusCode < 300,
+            headers: hopResult.headers,
+            setCookies: hopResult.setCookies,
+            contentType: hopResult.contentType,
+            body: bodyResult.body,
+            bodyBytes: bodyResult.bodyBytes,
+            truncated: bodyResult.truncated,
+            skippedBinary: bodyResult.skippedBinary,
+            error: bodyResult.error,
+            errorCode: bodyResult.errorCode,
+            redirectChain,
+          });
+        }
+
         const response = await fetch(hop.toString(), {
           method: request.method ?? 'GET',
           redirect: 'manual',
@@ -330,6 +387,155 @@ export class HttpFetcher implements Fetcher {
         request.signal.removeEventListener('abort', onExternalAbort);
       }
     }
+  }
+
+  private fetchInsecureHttpsHop(
+    hop: URL,
+    request: FetchRequest,
+    signal: AbortSignal,
+    isTimedOut: () => boolean,
+  ): Promise<{
+    statusCode: number;
+    headers: Record<string, string>;
+    setCookies: string[];
+    contentType: string;
+    cancel: () => void;
+    readBody: () => Promise<BodyReadResult>;
+  }> {
+    return new Promise((resolve, reject) => {
+      const reqHeaders: Record<string, string> = {
+        'accept-encoding': 'gzip, deflate, br',
+        ...request.headers,
+      };
+      const req = httpsRequest(
+        hop,
+        {
+          method: request.method ?? 'GET',
+          headers: reqHeaders,
+          signal,
+          rejectUnauthorized: false,
+          checkServerIdentity: () => undefined,
+        },
+        (res: IncomingMessage) => {
+          const statusCode = res.statusCode ?? 0;
+          const headers: Record<string, string> = {};
+          for (const [key, rawValue] of Object.entries(res.headers)) {
+            if (rawValue === undefined) continue;
+            headers[key.toLowerCase()] = Array.isArray(rawValue) ? rawValue.join(', ') : rawValue;
+          }
+          const setCookies = Array.isArray(res.headers['set-cookie'])
+            ? res.headers['set-cookie']
+            : typeof res.headers['set-cookie'] === 'string'
+              ? [res.headers['set-cookie']]
+              : [];
+          const contentType = headers['content-type'] ?? '';
+          const cancel = (): void => {
+            res.destroy();
+          };
+          const readBody = (): Promise<BodyReadResult> =>
+            this.readNodeStreamBody(res, contentType, headers['content-encoding'] ?? '', request, signal, isTimedOut);
+          resolve({ statusCode, headers, setCookies, contentType, cancel, readBody });
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
+  private readNodeStreamBody(
+    res: IncomingMessage,
+    contentType: string,
+    contentEncoding: string,
+    request: FetchRequest,
+    signal: AbortSignal,
+    isTimedOut: () => boolean,
+  ): Promise<BodyReadResult> {
+    if (request.textOnly !== false && isBinaryContentType(contentType)) {
+      res.destroy();
+      return Promise.resolve({ body: '', bodyBytes: 0, truncated: false, skippedBinary: true });
+    }
+
+    const encoding = contentEncoding.split(',')[0]?.trim().toLowerCase() ?? '';
+    let stream: Readable = res;
+    if (encoding === 'gzip' || encoding === 'x-gzip') {
+      const gunzip = createGunzip();
+      res.pipe(gunzip);
+      stream = gunzip;
+    } else if (encoding === 'deflate') {
+      const inflate = createInflate();
+      res.pipe(inflate);
+      stream = inflate;
+    } else if (encoding === 'br') {
+      const brotli = createBrotliDecompress();
+      res.pipe(brotli);
+      stream = brotli;
+    }
+
+    return new Promise((resolve) => {
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      let settled = false;
+
+      const finish = (result: BodyReadResult): void => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
+
+      const fail = (err: unknown): void => {
+        res.destroy();
+        if (stream !== res) stream.destroy();
+        const timedOut = isTimedOut();
+        const aborted = signal.aborted || request.signal?.aborted === true;
+        finish({
+          body: '',
+          bodyBytes: totalBytes,
+          truncated: false,
+          skippedBinary: false,
+          error: timedOut
+            ? `Request timed out after ${request.timeoutMs}ms`
+            : aborted
+              ? 'Request aborted'
+              : err instanceof Error
+                ? err.message
+                : String(err),
+          errorCode: timedOut ? 'TIMEOUT' : aborted ? 'ABORTED' : 'NETWORK_ERROR',
+        });
+      };
+
+      stream.on('data', (chunk: Buffer | string) => {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        if (buf.byteLength === 0) return;
+        totalBytes += buf.byteLength;
+        if (totalBytes > request.maxBodyBytes) {
+          res.destroy();
+          if (stream !== res) stream.destroy();
+          finish({
+            body: '',
+            bodyBytes: 0,
+            truncated: true,
+            skippedBinary: false,
+            error: `Body exceeds ${request.maxBodyBytes} bytes`,
+            errorCode: 'BODY_TOO_LARGE',
+          });
+          return;
+        }
+        chunks.push(buf);
+      });
+
+      stream.on('end', () => {
+        const merged = Buffer.concat(chunks);
+        finish({
+          body: decodeTextBody(merged, contentType),
+          bodyBytes: merged.length,
+          truncated: false,
+          skippedBinary: false,
+        });
+      });
+
+      res.on('error', fail);
+      if (stream !== res) stream.on('error', fail);
+    });
   }
 
   private async readBody(

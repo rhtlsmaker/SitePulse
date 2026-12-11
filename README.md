@@ -54,17 +54,19 @@
 ### 방법 1. 무설치 포터블 버전 (권장 · 업무망/폐쇄망)
 1. [GitHub Releases](https://github.com/rhtlsmaker/SitePulse/releases/latest)에서 **`SitePulse-Portable-win-x64.zip`**을 내려받아 원하는 폴더에 압축을 풉니다.
 2. *(선택)* `monitors.example.json`을 `monitors.json`으로 복사해 모니터링할 사내/외부 URL을 미리 적어둡니다.
-3. **`SitePulse.exe`를 더블클릭**하면 Node.js 설치나 외부 다운로드 없이 `http://127.0.0.1:4174` 대시보드가 열립니다.
-   - 실행 파일 **하나**에 서버가 모두 들어 있고, `web` 폴더는 화면 자산입니다. 폴더째 복사하면 다른 PC에서도 그대로 동작합니다.
-   - 백그라운드에 감시 스크립트를 두지 않으며, **PowerShell 을 호출하지 않습니다**. 이미 실행 중이면 새 프로세스를 띄우지 않고 기존 화면만 다시 엽니다.
+3. **`SitePulse.bat`**을 더블클릭하면 Node.js 설치나 외부 다운로드 없이 `http://127.0.0.1:4174` 대시보드가 열립니다.
+   - 실행은 **OpenJS Foundation 공식 전자서명된 `runtime\node.exe`** + 일반 JS 번들(`app\sitepulse.mjs`) 구성입니다. 서명이 유지되어 **Bitdefender 등 백신 오탐 없이** 사내망에서 그대로 쓸 수 있습니다.
+   - `web\` 폴더는 대시보드 화면 자산입니다. 폴더째 복사하면 다른 PC에서 그대로 동작합니다.
+   - **PowerShell 을 호출하지 않습니다**(cmd 명령만 사용). 이미 실행 중이면 새 프로세스를 띄우지 않고 기존 화면만 다시 엽니다.
 
 | 실행 방법 | 용도 |
 |---|---|
-| **`SitePulse.exe` 더블클릭** | 권장. 콘솔 없이 바로 실행 |
-| `SitePulse.bat` | 콘솔 창에서 옵션을 줄 때 (`SitePulse.bat ui --port 4200`). cmd 명령만 사용 |
-| `python run.py` | Python 이 있는 환경에서 동일하게 실행 (`run.py`는 표준 라이브러리만 사용) |
+| **`SitePulse.bat` 더블클릭** | 권장. 폴더째 복사 후 바로 실행 |
+| `SitePulse.bat ui --port 4200` | 포트·경로 등 옵션 지정 |
+| `python run.py` | 소스 저장소에서 Python 으로 실행 (`run.py`는 표준 라이브러리만 사용) |
 
-> `SitePulse.exe`는 Node.js 공식 바이너리에 앱을 결합한 무서명 실행 파일입니다. 사내 정책상 무서명 exe가 차단되면, 서명된 `node.exe`로 실행하는 `SitePulse.bat` 방식을 IT 담당자와 협의하세요.
+> **단일 exe 는 기본 배포에 넣지 않았습니다.** `SitePulse.exe`(Node SEA)는 서명이 없어 Bitdefender 등이 악성코드로 오탐합니다. 무서명 exe 허용이 확인된 환경에서만 `npm run build:exe` 로 직접 만들어 쓰세요.
+> 서명된 node.exe 로 실행하는 이 방식이 사내망에서 가장 안전합니다.
 
 ### 방법 2. 소스에서 직접 실행
 - 요구 사항: **Node.js 22.5+** (내장 `node:sqlite` 사용), **Microsoft Edge 또는 Google Chrome**

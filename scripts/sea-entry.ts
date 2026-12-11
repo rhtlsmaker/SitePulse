@@ -5,7 +5,6 @@
  * directory, so this resolves everything next to the executable and fills in
  * the CLI defaults that the portable package relies on.
  */
-import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createCli } from '../src/cli.js';
 
@@ -50,11 +49,6 @@ function withDefaults(args: string[]): string[] {
 }
 
 const effectiveArgs = withDefaults(userArgs.length > 0 ? userArgs : DEFAULT_ARGS);
-
-if (effectiveArgs[0] === 'ui' && !existsSync(join(baseDir, 'web'))) {
-  console.warn(`[SitePulse] 웹 자산 폴더를 찾을 수 없습니다: ${join(baseDir, 'web')}`);
-  console.warn('[SitePulse] SitePulse.exe 와 같은 폴더에 web 폴더가 있어야 화면이 표시됩니다.');
-}
 
 createCli()
   .parseAsync(['node', 'site-pulse', ...effectiveArgs])

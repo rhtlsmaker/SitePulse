@@ -9,21 +9,23 @@
 
 ### 방법 A. 무설치 포터블 패키지 사용 (업무망·폐쇄망 권장)
 1. [GitHub Releases](https://github.com/rhtlsmaker/SitePulse/releases/latest)에서 `SitePulse-Portable-win-x64.zip`을 다운로드해 원하는 경로(예: `D:\Tools\SitePulse`)에 압축을 풉니다.
-2. 폴더 안의 **`SitePulse.exe`**를 더블클릭합니다.
+2. 폴더 안의 **`SitePulse.bat`**을 더블클릭합니다.
    - Node.js 설치, `npm install`, 인터넷 연결이 전혀 필요 없습니다.
    - 브라우저가 자동으로 `http://127.0.0.1:4174`를 엽니다.
    - 이미 실행 중이면 새 프로세스를 띄우지 않고 "already running" 안내 후 기존 화면을 다시 엽니다.
 
-**실행 파일 선택 가이드**
+**폴더 구성과 실행 방식**
 
-| 파일 | 설명 |
+| 파일 / 폴더 | 설명 |
 |---|---|
-| **`SitePulse.exe`** | 실행 파일 하나에 서버가 모두 포함. 더블클릭만 하면 됩니다 (권장) |
-| `SitePulse.bat` | 콘솔에서 옵션을 줄 때 사용. cmd 명령만 쓰고 PowerShell 을 호출하지 않습니다 |
-| `run.py` | Python 이 설치된 환경에서 `python run.py` 로 동일하게 실행 (표준 라이브러리만 사용) |
+| **`SitePulse.bat`** | 실행 파일. cmd 명령만 사용하며 PowerShell 을 호출하지 않습니다 |
+| `runtime\node.exe` | OpenJS Foundation **공식 전자서명된** Node.js 실행 파일 |
+| `app\sitepulse.mjs` | 사이트 관제 + DB 뷰어 서버 (단일 JS 번들) |
+| `web\` | 대시보드 화면 자산 |
+| `site-pulse.db` / `monitors.json` | 로그 DB 와 감시 대상 목록 (없으면 자동 생성) |
 
-> 폴더 안의 `web` 폴더는 화면 자산입니다. 폴더째 복사하면 다른 PC에서도 그대로 동작하며, 기존 로그를 함께 옮기려면 `site-pulse.db` 와 `monitors.json` 을 같은 폴더에 두세요.
-> `SitePulse.exe` 는 서명이 없는 실행 파일입니다. 사내 정책상 무서명 exe가 차단되면 서명된 `node.exe` 로 실행하는 방식(`SitePulse.bat` + `runtime` 구성)을 IT 담당자와 협의하세요.
+> **백신 오탐 방지**: 실행 파일을 직접 만들면(단일 exe) 전자서명이 없어 Bitdefender 등이 악성코드로 오탐합니다. 이 패키지는 **서명된 공식 `node.exe` 로 앱을 실행**하는 방식이라 사내망 백신에서 그대로 쓸 수 있습니다. 무서명 exe 허용이 확인된 환경에서만 `npm run build:exe` 로 단일 exe를 만들 수 있습니다.
+> 기존 로그를 함께 옮기려면 `site-pulse.db` 와 `monitors.json` 을 폴더째 복사하세요.
 
 ### 방법 B. 소스 코드에서 실행
 1. Node.js 22.5 이상이 설치된 PC에서 최초 1회 실행하거나 아래 명령으로 빌드합니다.

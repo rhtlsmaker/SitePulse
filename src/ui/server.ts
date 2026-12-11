@@ -1,4 +1,4 @@
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { SiteMonitorManager } from '../monitor/index.js';
@@ -19,6 +19,72 @@ const mime: Record<string, string> = {
 function end(res: ServerResponse, status: number, body: string): void {
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end(body);
+}
+
+interface EmbeddedAsset {
+  body: Uint8Array;
+  mime: string;
+}
+
+/** Embedded `web/*` assets read from the single-executable payload, if any. */
+let embeddedAssets: Map<string, EmbeddedAsset> | null | undefined;
+
+/**
+ * Load the web UI bundled inside `SitePulse.exe`.
+ *
+ * Node's SEA exposes the injected assets through `node:sea`; a normal `node`
+ * run (or an unsupported build) simply returns null so callers keep using the
+ * on-disk `web` folder.
+ */
+async function loadEmbeddedAssets(): Promise<Map<string, EmbeddedAsset> | null> {
+  if (embeddedAssets !== undefined) return embeddedAssets;
+  try {
+    const sea = await import('node:sea');
+    if (!sea.isSea()) {
+      embeddedAssets = null;
+      return null;
+    }
+    const keys = sea.getAssetKeys().filter((key) => key.startsWith('web/'));
+    if (keys.length === 0) {
+      embeddedAssets = null;
+      return null;
+    }
+    const map = new Map<string, EmbeddedAsset>();
+    for (const key of keys) {
+      const pathname = `/${key.slice('web/'.length)}`;
+      map.set(pathname, {
+        body: new Uint8Array(sea.getAsset(key)),
+        mime: mime[extname(pathname)] ?? 'application/octet-stream',
+      });
+    }
+    embeddedAssets = map;
+    return map;
+  } catch {
+    embeddedAssets = null;
+    return null;
+  }
+}
+
+/** Serve a request straight from the executable payload when possible. */
+async function serveEmbedded(
+  req: IncomingMessage,
+  res: ServerResponse,
+  pathname: string,
+): Promise<boolean> {
+  const assets = await loadEmbeddedAssets();
+  if (!assets) return false;
+
+  const wantsIndex = pathname === '/' || pathname === '' || !extname(pathname);
+  const asset = assets.get(pathname) ?? (wantsIndex ? assets.get('/index.html') : undefined);
+  if (!asset) return false;
+
+  res.writeHead(200, {
+    'Content-Type': asset.mime,
+    'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+  });
+  if (req.method === 'HEAD') res.end();
+  else res.end(Buffer.from(asset.body.buffer, asset.body.byteOffset, asset.body.byteLength));
+  return true;
 }
 
 /** Open a URL in the user's default browser without spawning a shell. */
@@ -77,30 +143,49 @@ export async function createUiServer(options: UiServerOptions): Promise<UiServer
       end(res, 403, 'Forbidden');
       return;
     }
-    let filePath = resolveSafeStaticPath(staticDir, pathname);
-    if (!filePath || (pathname.startsWith('/assets/') && pathname.endsWith('/'))) {
+    const safePath = resolveSafeStaticPath(staticDir, pathname);
+    if (!safePath || (pathname.startsWith('/assets/') && pathname.endsWith('/'))) {
       end(res, 403, 'Forbidden');
       return;
     }
+
+    // Assets and files with an extension must match exactly; anything else may
+    // fall back to the SPA shell.
+    const isAssetRequest = pathname.startsWith('/assets/') || extname(pathname) !== '';
+
+    // 1) A file that exists on disk wins, so a rebuilt `web` folder is honoured.
+    let candidate = safePath;
+    let fileExists = false;
     try {
-      const info = await stat(filePath);
-      if (!info.isFile()) {
-        if (pathname.startsWith('/assets/') || extname(pathname) !== '') { end(res, 404, 'Not found'); return; }
-        filePath = resolveSafeStaticPath(staticDir, '/index.html');
-      }
+      fileExists = (await stat(candidate)).isFile();
     } catch {
-      if (pathname.startsWith('/assets/') || extname(pathname) !== '') { end(res, 404, 'Not found'); return; }
-      filePath = resolveSafeStaticPath(staticDir, '/index.html');
+      fileExists = false;
     }
-    if (!filePath) { end(res, 404, 'Not found'); return; }
-    try {
-      const body = await readFile(filePath);
-      res.writeHead(200, { 'Content-Type': mime[extname(filePath)] ?? 'application/octet-stream' });
+    if (!fileExists && !isAssetRequest) {
+      const indexPath = resolveSafeStaticPath(staticDir, '/index.html');
+      if (indexPath) {
+        try {
+          if ((await stat(indexPath)).isFile()) {
+            candidate = indexPath;
+            fileExists = true;
+          }
+        } catch {
+          fileExists = false;
+        }
+      }
+    }
+    if (fileExists) {
+      const body = await readFile(candidate);
+      res.writeHead(200, { 'Content-Type': mime[extname(candidate)] ?? 'application/octet-stream' });
       if (req.method === 'HEAD') res.end();
       else res.end(body);
-    } catch (error) {
-      end(res, 404, error instanceof Error ? error.message : String(error));
+      return;
     }
+
+    // 2) Otherwise serve the copy embedded in SitePulse.exe, so the executable
+    //    works with no sibling `web` folder at all.
+    if (await serveEmbedded(req, res, pathname)) return;
+    end(res, 404, 'Not found');
   });
 
   await new Promise<void>((resolve, reject) => {

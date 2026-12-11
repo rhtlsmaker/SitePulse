@@ -1042,6 +1042,50 @@ export function LiveWallboardView({
   );
 }
 
+type TransitionPreset = 'glide' | 'fade' | 'zoom';
+type SlideDirection = 'forward' | 'backward';
+
+interface SlideSnapshot {
+  key: string;
+  summary: MonitorTargetSummary;
+  mode: 'screenshot' | 'live' | 'snapshot';
+}
+
+function renderSlideMedia(
+  summary: MonitorTargetSummary,
+  mode: 'screenshot' | 'live' | 'snapshot',
+  isOutgoing = false,
+): React.ReactElement {
+  const snapshotUrl = getMonitorSnapshotUrl(summary.target.id);
+  const screenshotUrl = summary.screenshotUpdatedAt
+    ? getMonitorScreenshotUrl(summary.target.id, summary.screenshotUpdatedAt)
+    : undefined;
+  const finalUrl = summary.latestCheck?.finalUrl ?? summary.target.url;
+  const previewUrl = mode === 'snapshot' ? snapshotUrl : finalUrl;
+
+  if (mode === 'screenshot' && screenshotUrl) {
+    return (
+      <div className="monitor-preview-shot-wrap">
+        <img
+          className="monitor-preview-shot"
+          src={screenshotUrl}
+          alt={`${summary.target.name} real rendered browser preview`}
+        />
+      </div>
+    );
+  }
+  return (
+    <iframe
+      key={`${summary.target.id}-${mode}${isOutgoing ? '-out' : ''}`}
+      className="monitor-preview-frame"
+      title={`${summary.target.name} ${mode === 'snapshot' ? 'sandboxed snapshot' : 'live site preview'}`}
+      src={previewUrl}
+      sandbox={mode === 'snapshot' ? '' : 'allow-scripts allow-same-origin allow-forms'}
+      tabIndex={isOutgoing ? -1 : undefined}
+    />
+  );
+}
+
 function LivePreview({
   summary,
   monitors,
@@ -1061,14 +1105,18 @@ function LivePreview({
   standalone?: boolean;
   onToggleFullscreen?: () => void;
 }) {
-  const defaultMode = (): 'screenshot' | 'live' | 'snapshot' => {
-    if (summary.screenshotUpdatedAt) return 'screenshot';
-    return summary.latestCheck?.frameBlocked ? 'snapshot' : 'live';
+  const resolveDefaultMode = (item: MonitorTargetSummary): 'screenshot' | 'live' | 'snapshot' => {
+    if (item.screenshotUpdatedAt) return 'screenshot';
+    return item.latestCheck?.frameBlocked ? 'snapshot' : 'live';
   };
-  const [mode, setMode] = useState<'screenshot' | 'live' | 'snapshot'>(defaultMode);
+  const [mode, setMode] = useState<'screenshot' | 'live' | 'snapshot'>(() => resolveDefaultMode(summary));
   const [galleryMode, setGalleryMode] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const [rotateSec, setRotateSec] = useState(5);
+  const [transitionPreset, setTransitionPreset] = useState<TransitionPreset>('glide');
+  const [slideDirection, setSlideDirection] = useState<SlideDirection>('forward');
+  const [slideSeq, setSlideSeq] = useState(0);
+  const [outgoingSlide, setOutgoingSlide] = useState<SlideSnapshot | null>(null);
   const [rotateResetTick, setRotateResetTick] = useState(0);
   const [capturing, setCapturing] = useState(false);
   const snapshotUrl = getMonitorSnapshotUrl(summary.target.id);
@@ -1076,20 +1124,51 @@ function LivePreview({
     ? getMonitorScreenshotUrl(summary.target.id, summary.screenshotUpdatedAt)
     : undefined;
   const finalUrl = summary.latestCheck?.finalUrl ?? summary.target.url;
-  const previewUrl = mode === 'snapshot' ? snapshotUrl : finalUrl;
   const currentIndex = Math.max(0, monitors.findIndex((m) => m.target.id === summary.target.id));
+  const nextSummary = monitors.length > 1 ? monitors[(currentIndex + 1) % monitors.length] : undefined;
 
   const monitorsRef = useRef(monitors);
   const currentIdRef = useRef(summary.target.id);
   const onSelectSiteRef = useRef(onSelectSite);
+  const prevSlideRef = useRef<SlideSnapshot>({ key: `${summary.target.id}-0`, summary, mode });
+  const prevIndexRef = useRef(currentIndex);
   monitorsRef.current = monitors;
   currentIdRef.current = summary.target.id;
   onSelectSiteRef.current = onSelectSite;
   const hasMultiple = monitors.length > 1;
 
+  // Trigger dual-layer smooth transition whenever active site changes
   useEffect(() => {
-    setMode(defaultMode());
+    const nextMode = resolveDefaultMode(summary);
+    if (prevSlideRef.current.summary.target.id !== summary.target.id) {
+      const outgoing = prevSlideRef.current;
+      setOutgoingSlide(outgoing);
+      setSlideSeq((n) => n + 1);
+      setMode(nextMode);
+      prevSlideRef.current = { key: `${summary.target.id}-${Date.now()}`, summary, mode: nextMode };
+      prevIndexRef.current = currentIndex;
+      const clearTimer = window.setTimeout(() => {
+        setOutgoingSlide((curr) => (curr?.key === outgoing.key ? null : curr));
+      }, 680);
+      return () => window.clearTimeout(clearTimer);
+    }
+    setMode(nextMode);
+    prevSlideRef.current = { ...prevSlideRef.current, summary, mode: nextMode };
+    prevIndexRef.current = currentIndex;
+    return undefined;
   }, [summary.target.id, summary.latestCheck?.frameBlocked, Boolean(summary.screenshotUpdatedAt)]);
+
+  // Keep prevSlideRef synced when user switches preview mode (screenshot/iframe/snapshot)
+  useEffect(() => {
+    prevSlideRef.current = { ...prevSlideRef.current, summary, mode };
+  }, [summary, mode]);
+
+  // Preload upcoming site's rendered screenshot so transitions never flash blank
+  useEffect(() => {
+    if (!nextSummary?.screenshotUpdatedAt || typeof window === 'undefined') return;
+    const preloader = new window.Image();
+    preloader.src = getMonitorScreenshotUrl(nextSummary.target.id, nextSummary.screenshotUpdatedAt);
+  }, [nextSummary?.target.id, nextSummary?.screenshotUpdatedAt]);
 
   useEffect(() => {
     if (!autoRotate || galleryMode || !hasMultiple) return undefined;
@@ -1098,10 +1177,42 @@ function LivePreview({
       if (list.length <= 1) return;
       const idx = list.findIndex((m) => m.target.id === currentIdRef.current);
       const next = list[(idx + 1) % list.length];
-      if (next) onSelectSiteRef.current(next.target.id);
+      if (next) {
+        setSlideDirection('forward');
+        onSelectSiteRef.current(next.target.id);
+      }
     }, rotateSec * 1000);
     return () => window.clearInterval(timer);
   }, [autoRotate, galleryMode, hasMultiple, rotateSec, rotateResetTick]);
+
+  // Keyboard shortcuts for smooth wallboard navigation
+  useEffect(() => {
+    if (galleryMode || !hasMultiple || typeof window === 'undefined') return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        stepSite(1);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        stepSite(-1);
+      } else if (event.key === ' ') {
+        event.preventDefault();
+        setAutoRotate((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [galleryMode, hasMultiple]);
+
+  function selectSiteWithDirection(targetId: string, targetIdx: number): void {
+    const dir: SlideDirection = targetIdx < currentIndex ? 'backward' : 'forward';
+    setSlideDirection(dir);
+    setGalleryMode(false);
+    setRotateResetTick((n) => n + 1);
+    onSelectSite(targetId);
+  }
 
   function stepSite(delta: number): void {
     const list = monitorsRef.current;
@@ -1110,6 +1221,7 @@ function LivePreview({
     const nextIdx = (idx + delta + list.length) % list.length;
     const next = list[nextIdx];
     if (next) {
+      setSlideDirection(delta < 0 ? 'backward' : 'forward');
       setRotateResetTick((n) => n + 1);
       onSelectSiteRef.current(next.target.id);
     }
@@ -1159,7 +1271,18 @@ function LivePreview({
                 <option value="15">15초</option>
                 <option value="30">30초</option>
               </select>
-              <button type="button" className="wt-icon-btn" title="다음 사이트" onClick={() => stepSite(1)}>▶</button>
+              <select
+                className="wt-rotate-select"
+                aria-label="화면 전환 효과"
+                title="화면 전환 모션 스타일"
+                value={transitionPreset}
+                onChange={(e) => setTransitionPreset(e.currentTarget.value as TransitionPreset)}
+              >
+                <option value="glide">스르륵 슬라이드</option>
+                <option value="fade">크로스페이드</option>
+                <option value="zoom">시네마 줌</option>
+              </select>
+              <button type="button" className="wt-icon-btn" title="다음 사이트 (→)" onClick={() => stepSite(1)}>▶</button>
             </div>
           )}
           <button
@@ -1196,7 +1319,7 @@ function LivePreview({
 
       {monitors.length > 1 && (
         <div className="wt-perf-tabs wt-preview-site-tabs" role="tablist" aria-label="미리보기 사이트 선택">
-          {monitors.map((item) => {
+          {monitors.map((item, idx) => {
             const isSelected = !galleryMode && item.target.id === summary.target.id;
             const ok = item.latestCheck?.healthy ?? false;
             return (
@@ -1206,11 +1329,7 @@ function LivePreview({
                 role="tab"
                 aria-selected={isSelected}
                 className={`wt-perf-tab ${isSelected ? 'active' : ''}`}
-                onClick={() => {
-                  setGalleryMode(false);
-                  setRotateResetTick((n) => n + 1);
-                  onSelectSite(item.target.id);
-                }}
+                onClick={() => selectSiteWithDirection(item.target.id, idx)}
               >
                 <span className={`wt-perf-dot ${ok ? 'ok' : 'down'}`} />
                 <span className="wt-perf-tab-name">{item.target.name}</span>
@@ -1290,9 +1409,12 @@ function LivePreview({
                   : summary.latestCheck?.finalUrl ?? summary.target.url}
             </span>
           </div>
-          <div className={`wt-preview-stage ${fullHeight ? 'is-full-height' : ''}`}>
+          <div
+            className={`wt-preview-stage wt-transition-${transitionPreset} wt-dir-${slideDirection} ${fullHeight ? 'is-full-height' : ''}`}
+          >
             <div
-              className={`wt-preview-hud ${summary.latestCheck && isDownCheck(summary.latestCheck) ? 'is-down' : summary.latestCheck && isWarnCheck(summary.latestCheck) ? 'is-warn' : ''}`}
+              key={`hud-${summary.target.id}-${slideSeq}`}
+              className={`wt-preview-hud wt-hud-animate ${summary.latestCheck && isDownCheck(summary.latestCheck) ? 'is-down' : summary.latestCheck && isWarnCheck(summary.latestCheck) ? 'is-warn' : ''}`}
               aria-label="현재 표시 중인 사이트 정보"
             >
               <div className="wt-preview-hud-main">
@@ -1321,22 +1443,80 @@ function LivePreview({
                 </div>
               )}
             </div>
-            {mode === 'screenshot' && screenshotUrl ? (
-              <div className="monitor-preview-shot-wrap">
-                <img
-                  className="monitor-preview-shot"
-                  src={screenshotUrl}
-                  alt={`${summary.target.name} real rendered browser preview`}
-                />
+
+            {monitors.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="wt-stage-arrow wt-stage-arrow-prev"
+                  aria-label="이전 사이트로 전환"
+                  title="이전 사이트 (←)"
+                  onClick={() => stepSite(-1)}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="wt-stage-arrow wt-stage-arrow-next"
+                  aria-label="다음 사이트로 전환"
+                  title="다음 사이트 (→)"
+                  onClick={() => stepSite(1)}
+                >
+                  ›
+                </button>
+              </>
+            )}
+
+            <div className="wt-slide-viewport">
+              {outgoingSlide && (
+                <div
+                  key={`out-${outgoingSlide.key}`}
+                  className="wt-slide-layer wt-slide-outgoing"
+                  aria-hidden="true"
+                >
+                  {renderSlideMedia(outgoingSlide.summary, outgoingSlide.mode, true)}
+                </div>
+              )}
+              <div
+                key={`in-${summary.target.id}-${slideSeq}`}
+                className={`wt-slide-layer ${slideSeq > 0 ? 'wt-slide-incoming' : ''} ${autoRotate && mode === 'screenshot' ? 'wt-ken-burns' : ''}`}
+              >
+                {renderSlideMedia(summary, mode, false)}
               </div>
-            ) : (
-              <iframe
-                key={`${summary.target.id}-${mode}`}
-                className="monitor-preview-frame"
-                title={`${summary.target.name} ${mode === 'snapshot' ? 'sandboxed snapshot' : 'live site preview'}`}
-                src={previewUrl}
-                sandbox={mode === 'snapshot' ? '' : 'allow-scripts allow-same-origin allow-forms'}
-              />
+            </div>
+
+            {monitors.length > 1 && (
+              <div className="wt-stage-dock" aria-label="슬라이드 진행 표시">
+                <div className="wt-stage-dots" role="tablist" aria-label="사이트 슬라이드 인디케이터">
+                  {monitors.map((item, idx) => {
+                    const active = item.target.id === summary.target.id;
+                    const down = item.latestCheck && !item.latestCheck.healthy;
+                    return (
+                      <button
+                        key={item.target.id}
+                        type="button"
+                        className={`wt-stage-dot ${active ? 'is-active' : ''} ${down ? 'is-down' : ''}`}
+                        aria-label={`${item.target.name} 보기`}
+                        aria-current={active ? 'true' : undefined}
+                        title={item.target.name}
+                        onClick={() => selectSiteWithDirection(item.target.id, idx)}
+                      />
+                    );
+                  })}
+                </div>
+                {nextSummary && autoRotate && (
+                  <button
+                    type="button"
+                    className="wt-next-up-chip"
+                    onClick={() => stepSite(1)}
+                    title="다음 사이트로 바로 넘기기"
+                  >
+                    <span>다음</span>
+                    <strong>{nextSummary.target.name}</strong>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                )}
+              </div>
             )}
           </div>
           <div className="monitor-preview-meta">

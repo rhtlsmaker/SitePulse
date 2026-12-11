@@ -104,6 +104,25 @@ export function registerWebUiTests() {
         },
       }));
       expect(livePreview).toContain('sandbox="allow-scripts allow-same-origin allow-forms"');
+      expect(livePreview).toContain('wt-transition-glide');
+
+      const multiWallboard = render(createElement(LiveWallboardView, {
+        initialData: {
+          ...monitors,
+          monitors: [
+            monitors.monitors[0]!,
+            {
+              ...monitors.monitors[0]!,
+              target: { ...monitors.monitors[0]!.target, id: 'monitor-test-02', name: 'Second Site', url: 'https://second.test/' },
+            },
+          ],
+        },
+      }));
+      expect(multiWallboard).toContain('스르륵 슬라이드');
+      expect(multiWallboard).toContain('크로스페이드');
+      expect(multiWallboard).toContain('시네마 줌');
+      expect(multiWallboard).toContain('wt-stage-dock');
+      expect(multiWallboard).toContain('Second Site');
     });
 
     it('opens and disposes the multi-site monitor event stream', () => {
